@@ -1,0 +1,13 @@
+node_modules/
+.DS_Store
+.env
+.env.*
+*.log
+private/
+.local/
+*.local.*
+test-results/
+coverage/
+*.zip
+*.har
+*.trace
