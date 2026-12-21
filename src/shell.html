@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#263a6a">
+  <meta name="referrer" content="no-referrer">
+  <title>Aurora Desktop – Programme und Dateien im Browser</title>
+  <meta name="description" content="Ein Schreibtisch im Browser für deine Programme und Dokumente. Ordne Fenster auf drei Schreibtischen an und verwalte deine Dateien lokal.">
+  <link rel="icon" href="@@BRAND@@">
+  <!-- manifest -->
+  <style>/* styles */</style>
+</head>
+<body>
+  <noscript>Aktiviere JavaScript, um Aurora Desktop zu öffnen.</noscript>
+  <div id="background" aria-hidden="true"></div>
+  <header id="system" aria-label="Menüleiste"></header>
+  <main id="stage" aria-label="Schreibtisch" tabindex="-1">
+    <div id="shortcuts" aria-label="Verknüpfungen"></div>
+    <div id="snap" hidden></div>
+    <div id="windows"></div>
+  </main>
+  <nav id="dockbar" aria-label="Dock"><div id="dock"></div></nav>
+  <div id="switcher" hidden></div>
+  <div id="overlays"></div>
+  <div id="notices" role="status" aria-live="polite"></div>
+  <script>/* program */</script>
+</body>
+</html>

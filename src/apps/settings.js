@@ -1,0 +1,484 @@
+import { version, licenses } from 'aurora:assets';
+import { $, $$, esc, plain, fail, choose, delegate, on, jsonPut, base64, match } from '../core/base.js';
+import { initialPins, groups, github } from '../catalog.js';
+import { icon, logo, btn, link, appIcon } from '../ui/icons.js';
+import { showDialog, showNotice, safe } from '../ui/panels.js';
+
+const walls = { lake: 'Abendsee', dawn: 'Morgenrot', mint: 'Gletscher', night: 'Polarlicht' };
+const accents = { blue: 'Blau', violet: 'Violett', teal: 'Petrol', red: 'Rot' };
+const preferences = { look: 'Darstellung', spaces: 'Schreibtische', dock: 'Dock', access: 'Bedienung' };
+const opt = (value, name, selected) =>
+  `<option value="${esc(value)}" ${value === selected ? 'selected' : ''}>${esc(name)}</option>`;
+function nav(w, sections) {
+  w.body.classList.add('reader');
+  w.body.innerHTML = `<div class="paper tabs">
+    <select aria-label="Bereich" class="section-select">${Object.entries(sections)
+      .map(([v, n]) => opt(v, n, w.section))
+      .join('')}</select>
+    <div class="segment">${Object.entries(sections)
+      .map(
+        ([v, n]) =>
+          '<button data-section="' + v + '" aria-pressed="' + (v === w.section) + '">' + esc(n) + '</button>',
+      )
+      .join('')}</div>
+    </div><div class="paper document"></div>`;
+  delegate(w.body, 'click', '[data-section]', (b) => w.reopen({ section: b.dataset.section }));
+  $('.section-select', w.body).onchange = (e) => w.reopen({ section: e.target.value });
+  return $('.document', w.body);
+}
+function setSection(w, sections, args, paint) {
+  w.reopen = ({ section }) => {
+    if (!Object.hasOwn(sections, section)) section = Object.keys(sections)[0];
+    w.section = section;
+    $$('.segment [data-section]', w.body).forEach((b) =>
+      b.setAttribute('aria-pressed', String(b.dataset.section === section)),
+    );
+    $('.section-select', w.body).value = section;
+    w.body.scrollTop = 0;
+    paint();
+  };
+  w.reopen(args);
+}
+function pref(title, control, note = '') {
+  return `<div class="pref"><span>${esc(title)}${note ? '<small>' + esc(note) + '</small>' : ''}</span>${control}</div>`;
+}
+const row = (key, name) => `<button class="button" data-do="${key}">${esc(name)}</button>`;
+export function settings(w, os, args) {
+  const area = nav(w, preferences);
+  function paint() {
+    const p = os.prefs;
+    const toggle = (key, name, invert = false) => `<label class="pref"><span>${esc(name)}</span>
+      <input type="checkbox" data-pref="${key}" ${invert ? 'data-invert' : ''} ${p[key] !== invert ? 'checked' : ''}></label>`;
+    const scale = (name, key, min, max) =>
+      pref(
+        name,
+        `<input aria-label="${name}" type="range" min="${min}" max="${max}" data-size="${key}" value="${p[key]}">`,
+      );
+    area.innerHTML = {
+      look: `<h2>Hintergrund</h2><div class="wall-grid">${Object.entries(walls)
+        .map(
+          ([k, name]) =>
+            `<button data-wall="${k}" aria-pressed="${k === p.wall}"><span class="swatch ${k}"></span>${name}</button>`,
+        )
+        .join('')}</div>
+        <div class="pref-group">${pref('Eigenes Bild', row('custom', 'Auswählen …') + (os.customWall ? btn('remove', 'trash-2', 'Eigenes Bild entfernen') : ''), 'JPEG, PNG oder WebP bis 1,5 MB')}
+        ${p.wall !== 'custom' && os.customWall ? pref('Gespeichertes Bild', row('again', 'Verwenden')) : ''}
+        ${pref(
+          'Akzentfarbe',
+          '<select data-pref="accent" aria-label="Akzentfarbe">' +
+            Object.entries(accents)
+              .map(([v, n]) => opt(v, n, p.accent))
+              .join('') +
+            '</select>',
+        )}
+        ${toggle('showTime', 'Sekunden in der Uhr anzeigen', true)}</div>
+        <p class="hint">Hell und Dunkel folgen deinem System.</p>`,
+      spaces: `<h2>Deine Schreibtische</h2>
+        <form class="pref-group" data-spaces>${p.spaces.map((n, i) => `<label class="pref"><span>Schreibtisch ${i + 1}</span><input type="text" name="s${i}" maxlength="30" value="${esc(n)}" required></label>`).join('')}
+        <div class="pref"><button class="button primary">Namen sichern</button></div></form>
+        <h3>App-Gruppen</h3><div class="pref-group">${p.groups
+          .map(
+            ({ name, apps }, i) => `<div class="pref" data-index="${i}"><span>${esc(name)}
+          <small>${apps.map((k) => esc(os.apps.get(k)?.name)).join(' · ')}</small></span>${row('start', 'Öffnen')}${btn('delete', 'trash-2', name + ' entfernen')}</div>`,
+          )
+          .join('')}
+        ${pref('Zusammen starten', row('group', 'Gruppe anlegen …'), 'Bis zu acht Apps auf diesem Schreibtisch öffnen.')}</div>`,
+      dock: `<h2>Dock und Programme</h2><div class="pref-group">
+        ${scale('Größe im Dock', 'dockScale', 38, 72)}${toggle('magnify', 'Symbole beim Zeigen vergrößern')}
+        ${scale('Größe in der Übersicht', 'iconSize', 42, 82)}
+        ${toggle('hideFiles', 'Schreibtischsymbole ausblenden')}
+        ${pref('Standardbelegung', row('reset', 'Dock zurücksetzen'))}</div>
+        <p class="hint">Ziehe Apps aus „Programme“ in das Dock. Ein Rechtsklick oder längeres Berühren öffnet weitere Optionen.</p>
+        <h3>Angeheftet</h3><div class="pref-group">${
+          p.pins
+            .map((id, i) => {
+              const a = os.apps.get(id);
+              return `<div class="pref pinned" data-id="${esc(id)}">${appIcon(a)}<span>${esc(a.name)}</span>${btn('up', 'chevron-up', a.name + ' nach vorne', i ? '' : 'disabled')}${btn('down', 'chevron-down', a.name + ' nach hinten', i === p.pins.length - 1 ? 'disabled' : '')}${btn('unpin', 'minus', a.name + ' aus Dock lösen')}</div>`;
+            })
+            .join('') || '<p class="pref">Keine Apps angeheftet.</p>'
+        }</div>`,
+      access: `<h2>Bedienung</h2>
+        <div class="pref-group">${toggle('large', 'Größere Schrift')}${toggle('motion', 'Bewegung reduzieren')}${toggle('opaque', 'Transparenz reduzieren')}
+        ${pref('Tastatur', row('keys', 'Kurzbefehle'))}</div>
+        <p class="hint">Systemvorgaben für reduzierte Bewegung und Transparenz haben Vorrang. Web-Apps steuern ihre Darstellung jeweils selbst.</p>
+        <h3>Daten</h3><div class="pref-group">
+        ${pref('Zuletzt verwendete Apps', row('history', 'Liste leeren'))}
+        ${pref('Lokale Dateien und Apps', row('backup', 'Datensicherung'))}
+        ${pref('Persönliche Daten', row('privacy', 'Datenschutz'))}</div>`,
+    }[w.section];
+  }
+  async function addGroup() {
+    if (os.prefs.groups.length >= 12) fail('Entferne zuerst eine der zwölf Gruppen.');
+    const apps = [...os.apps.values()]
+      .filter(
+        (a) =>
+          !['page', 'installed'].includes(a.kind) &&
+          !a.features.includes('tab') &&
+          !['editor', 'settings', 'transfer', 'install'].includes(a.id),
+      )
+      .sort((a, b) => a.name.localeCompare(b.name, 'de'));
+    const group = await showDialog({
+      title: 'App-Gruppe anlegen',
+      ok: 'Anlegen',
+      body: `<label class="field">Name<input type="text" maxlength="40" name="name" required></label>
+      <p>Wähle eine bis acht Apps aus.</p><div class="select-list">${apps.map((a) => `<label class="pref">${appIcon(a)}<span>${esc(a.name)}</span><input type="checkbox" name="app" value="${esc(a.id)}"></label>`).join('')}</div>`,
+      validate: ({ name }, dlg) => {
+        const ids = $$('[name=app]:checked', dlg).map((b) => b.value);
+        if (!plain(name) || !ids.length || ids.length > 8)
+          fail('Vergib einen Namen und wähle eine bis acht Apps.');
+        return { name, apps: ids };
+      },
+    });
+    if (group) os.configure({ groups: [...os.prefs.groups, group] });
+  }
+  delegate(area, 'click', 'button', (b) =>
+    safe(async () => {
+      const k = b.dataset.do;
+      if (b.dataset.wall) return os.configure({ wall: b.dataset.wall });
+      if (k === 'custom') {
+        const [file] = await choose('image/jpeg,image/webp,image/png');
+        if (!file) return;
+        if (file.size > 1572864 || !/^image\/(?:jpeg|png|webp)$/.test(file.type))
+          fail('Verwende ein JPEG-, PNG- oder WebP-Bild bis 1,5 MB.');
+        const data = 'data:' + file.type + ';base64,' + base64(new Uint8Array(await file.arrayBuffer()));
+        const picture = new Image();
+        picture.src = data;
+        try {
+          await picture.decode();
+        } catch {
+          fail('Das Bild konnte nicht geöffnet werden.');
+        }
+        if (!jsonPut('wallpaper', data)) fail('Zu wenig Speicher für dieses Bild.');
+        os.customWall = data;
+        os.configure({ wall: 'custom' });
+      }
+      if (k === 'again') os.configure({ wall: 'custom' });
+      if (k === 'remove') {
+        os.customWall = '';
+        jsonPut('wallpaper', '');
+        os.configure({ wall: os.prefs.wall === 'custom' ? 'lake' : os.prefs.wall });
+      }
+      if (k === 'reset') os.configure({ pins: initialPins });
+      if (k === 'history') {
+        os.configure({ history: [] });
+        os.events.dispatchEvent(new Event('catalog'));
+        showNotice('Die Liste wurde geleert.');
+      }
+      if (['up', 'down', 'unpin'].includes(k)) {
+        const id = b.closest('[data-id]').dataset.id,
+          pins = os.prefs.pins.slice(),
+          i = pins.indexOf(id);
+        if (k === 'unpin') return os.pin(os.apps.get(id));
+        pins.splice(i, 1);
+        pins.splice(i + (k === 'up' ? -1 : 1), 0, id);
+        os.configure({ pins });
+      }
+      if (k === 'group') return addGroup();
+      if (['start', 'delete'].includes(k)) {
+        const i = Number(b.closest('[data-index]').dataset.index),
+          group = os.prefs.groups[i];
+        if (k === 'delete') os.configure({ groups: os.prefs.groups.filter((_, n) => n !== i) });
+        else {
+          const space = os.wm.space;
+          os.wm.minimize(w, true);
+          for (const id of group.apps) {
+            const existing = os.wm.stack(space).find((v) => v.app.id === id);
+            if (existing) os.wm.activate(existing, true);
+            else os.launch(id, { new: true, space });
+          }
+        }
+      }
+      if (k === 'keys' || k === 'privacy') os.launch('help', { section: k === 'keys' ? 'guide' : 'privacy' });
+      if (k === 'backup') os.launch('transfer');
+    }),
+  );
+  delegate(area, 'change', '[data-pref],[data-size]', (b) => {
+    const key = b.dataset.pref || b.dataset.size;
+    os.configure({
+      [key]:
+        b.type === 'checkbox'
+          ? b.checked !== b.hasAttribute('data-invert')
+          : b.type === 'range'
+            ? Number(b.value)
+            : b.value,
+    });
+  });
+  delegate(area, 'submit', '[data-spaces]', (f, e) => {
+    e.preventDefault();
+    const spaces = [...new FormData(f).values()].map((n) => plain(n, 30));
+    if (new Set(spaces).size < 3 || spaces.some((n) => !n))
+      return showNotice('Wähle drei unterschiedliche Namen.');
+    os.configure({ spaces });
+    showNotice('Schreibtischnamen gesichert.');
+  });
+  setSection(w, preferences, args, paint);
+  on(
+    os.events,
+    'prefs',
+    () => {
+      if (w.section === 'spaces' && $('[data-spaces]', area)?.contains(document.activeElement)) return;
+      const focused = document.activeElement,
+        all = $$('button, input, select', area);
+      const i = all.indexOf(focused);
+      const scroll = w.body.scrollTop;
+      paint();
+      w.body.scrollTop = scroll;
+      if (i >= 0) $$('button, input, select', area)[i]?.focus({ preventScroll: true });
+    },
+    w.signal,
+  );
+}
+
+const topics = {
+  guide: 'Einstieg',
+  test: 'Browser',
+  mcp: 'WebMCP',
+  privacy: 'Datenschutz',
+  licenses: 'Lizenzen',
+  about: 'Aurora',
+};
+const integration = [
+  [
+    'aurora_programme',
+    'Programme finden',
+    'Durchsucht den öffentlichen App-Katalog von Aurora nach Name und Aufgabe. Liefert keine persönlichen Daten oder Dateien.',
+  ],
+  [
+    'aurora_starten',
+    'App öffnen',
+    'Schlägt eine App aus dem öffentlichen Katalog vor. Erst nach Bestätigung öffnet sich die App im Fenster.',
+  ],
+  [
+    'aurora_anordnen',
+    'Fenster anordnen',
+    'Schlägt vor, Fenster auf dem aktuellen Schreibtisch anzuordnen. Erfordert eine Bestätigung.',
+  ],
+];
+function toolsText(os) {
+  return `<h2>WebMCP</h2><p>Mit WebMCP kann ein Assistent im Browser Werkzeuge der geöffneten Seite verwenden. Hier findet er Programme und kann sie zum Start vorschlagen.</p>
+    <div class="pref-group">${integration.map(([name, title]) => pref(title, os.mcp?.includes(name) ? 'Bereit' : 'Inaktiv', name)).join('')}</div>
+    <h3>So geht’s</h3>
+    <ol><li>Öffne Aurora in einem Browser mit aktiviertem WebMCP und einem kompatiblen Assistenten. Die Unterstützung ist experimentell.</li>
+    <li>Frage zum Beispiel „Finde ein Programm für Tabellen und öffne es.“</li>
+    <li>Überprüfe den Vorschlag. Bestätige den Start oder lehne ihn ab. Mit „Ordne die Fenster an“ nutzt du den verfügbaren Platz.</li></ol>
+    <p>Die Werkzeuge übermitteln weder Dateinamen noch Dokumente, private Apps oder den Fensterverlauf. Befehle im Terminal sind ausgeschlossen. Die Suche mit Alt + K steht auch ohne WebMCP bereit.</p>`;
+}
+function capabilities(os) {
+  let gl = false;
+  try {
+    const context = document.createElement('canvas').getContext('webgl2');
+    gl = !!context;
+    context?.getExtension('WEBGL_lose_context')?.loseContext();
+  } catch {}
+  const rows = [
+    ['Dateispeicher', !!os.fs.db, 'Lokale Dokumente über IndexedDB'],
+    ['Einstellungen', jsonPut('check', 1), 'Dock, Ansicht und Fensterpositionen'],
+    ['Benachrichtigung anderer Tabs', !!os.fs.channel, 'Zusätzlich prüft Aurora den gespeicherten Stand.'],
+    ['WebGL 2', gl, 'Grafikkontext für 3D-Apps'],
+    ['Audio und Video', !!navigator.mediaDevices?.getUserMedia, 'Schnittstelle für Kamera und Mikrofon'],
+    [
+      'Bildschirmfreigabe',
+      !!navigator.mediaDevices?.getDisplayMedia,
+      'Auswahl eines Bildschirms oder Fensters',
+    ],
+    ['WebRTC', !!window.RTCPeerConnection, 'Schnittstelle für Direktverbindungen'],
+    ['Ordner auf dem Gerät', !!window.showDirectoryPicker, 'Regelmäßige Kopien in der Datensicherung'],
+    ['WebMCP', os.mcp?.length === integration.length, 'Werkzeuge für Browserassistenten'],
+    ['Vollbild', !!document.fullscreenEnabled, 'Schreibtisch in einem eigenen Vollbild'],
+    ['Netzwerk', navigator.onLine, 'Vom Browser gemeldeter Verbindungsstatus'],
+    ...(os.local
+      ? []
+      : [
+          [
+            'Offline-Start',
+            !!navigator.serviceWorker?.controller,
+            'Nur Aurora und integrierte Werkzeuge, nach erfolgreichem Zwischenspeichern',
+          ],
+        ]),
+  ];
+  return `<h2>Browser testen</h2>
+    <p>Dieser Test prüft die verfügbaren Funktionen im aktuellen Tab. Er fordert keine Gerätefreigaben an. Netzqualität und tatsächliche Verbindungen prüfst du in der jeweiligen App.</p>
+    <div class="pref-group">${rows.map(([name, ok, note]) => pref(name, `<b class="result ${ok ? 'good' : ''}">${icon(ok ? 'circle-check' : 'minus-circle', 16)}${ok ? 'Verfügbar' : 'Inaktiv'}</b>`, note)).join('')}</div>
+    ${row('again', 'Erneut prüfen')}`;
+}
+export function help(w, os, args) {
+  const area = nav(w, topics);
+  function paint() {
+    const keys = [
+      ['Alt + K', 'Programme, Dateien und Aktionen suchen'],
+      ['Alt + N', 'Neues Dokument'],
+      ['Alt + ↑', 'Fensterübersicht'],
+      ['Alt + ← / →', 'Fenster links oder rechts anordnen'],
+      ['Alt + J', 'Fenster wechseln'],
+      ['Alt + M', 'Fenster minimieren'],
+      ['Alt + D', 'Schreibtisch zeigen oder Fenster zurückholen'],
+      ['Alt + 1 / 2 / 3', 'Schreibtisch wechseln'],
+      ['Esc', 'Dialog oder Übersicht verlassen'],
+    ];
+    if (w.section === 'test') {
+      area.innerHTML = capabilities(os);
+      return;
+    }
+    if (w.section === 'mcp') {
+      area.innerHTML = toolsText(os);
+      return;
+    }
+    if (w.section === 'about') {
+      area.innerHTML = `<div class="about">${logo()}<h2>Aurora Desktop</h2><p>Version ${esc(version)} · ${os.local ? 'Lokale Ausgabe' : 'Webausgabe'}</p>
+      <p>Ein Schreibtisch für deine Programme und Ideen.<br>Entwickelt für den Browser von GodModeAI2025.</p>
+      <div class="actions">${link(github + 'aurora-desktop', 'Projekt auf GitHub', 'github')}${row('licenses', 'Lizenzen')}</div></div>`;
+      return;
+    }
+    if (w.section === 'licenses') {
+      area.innerHTML = `<h2>Quellen und Lizenzen</h2>
+        <p>Die Gestaltung und das Hintergrundmotiv „Abendsee“ entstanden für Aurora. Das Motiv wurde mit OpenAI ImageGen erstellt. Die GitHub-Marke kennzeichnet den Link zum Projekt. Verknüpfte Apps behalten ihre eigenen Bedingungen.</p>
+        ${Object.entries(licenses)
+          .map(
+            ([name, value]) =>
+              '<details><summary>' + esc(name) + '</summary><pre>' + esc(value) + '</pre></details>',
+          )
+          .join('')}
+        <p>${link(github + 'aurora-desktop/blob/main/docs/Gestaltung.md', 'Herkunft des Hintergrunds')}</p>`;
+      return;
+    }
+    if (w.section === 'privacy') {
+      area.innerHTML = `<h2>Deine Daten</h2>
+       <p>Der Schreibtisch speichert seine Dateien im Browserprofil. Das Dock, die Ansicht und die Fensterpositionen liegen ebenfalls auf diesem Gerät. Wenn du Websitedaten löschst oder im privaten Modus arbeitest, können Änderungen verloren gehen.</p>
+       <p>Die Programme im Webkatalog laden beim Öffnen die jeweilige Projektseite. Diese Apps verarbeiten Daten nach ihren eigenen Regeln. Anwendungen mit derselben Webadresse einschließlich Port teilen sich den Speicherbereich. Öffne nur vertrauenswürdige Apps.</p>
+       <p>Eigene HTML-Pakete laufen als getrennte, eingeschränkte Dokumente. Die Dateischnittstelle gibt ihnen einen eigenen Ordner. Weitere Texte teilst du über einen Dialog. Eine Sandbox bietet keinen vollständigen Schutz vor fremdem Code oder verlinkten Inhalten.</p>
+       <p>Aurora verwendet keine Analyse-Tracker und lädt keine eigenen Dokumente in eine Cloud. Eine Webadresse oder ein Projektdienst kann eine Netzverbindung aufbauen. Der Browser fragt nach erforderlichen Berechtigungen.</p>
+       ${row('backup', 'Datensicherung öffnen')}`;
+      return;
+    }
+    area.innerHTML = `<h2>Loslegen</h2>
+      <p>Öffne eine App mit einem Klick. Ziehe ein Fenster an einen Bildschirmrand oder verwende die drei Punkte in seiner Titelleiste. Die Übersicht zeigt alle Fenster des aktuellen Schreibtischs.</p>
+      <div class="actions">${row('library', 'Programme')}${row('files', 'Dateien')}${row('settings', 'Einstellungen')}</div>
+      <h3>Apps und Dokumente</h3>
+      <p>Lege Programme per Kontextmenü im Dock ab. Über „App hinzufügen“ installierst du eigene HTML-Apps. In „Dateien“ öffnest du lokale Dokumente mit einem Klick. Im Schreibraum kannst du alte Fassungen wiederherstellen.</p>
+      <p>Einige Apps benötigen für Gerätefreigaben oder ein eigenes Fenster den Start in einem separaten Tab. Verwende den Pfeil rechts in der Titelleiste. Für Webseiten mit Einbettungsschutz gibt es dieselbe Möglichkeit.</p>
+      ${os.local ? '<p>Für Module und größere Projekte starte die lokale Ausgabe über Start.command auf dem Mac oder mit „node start.mjs“. Der Direktstart der HTML-Datei unterstützt nur einen Teil der Apps.</p>' : ''}
+      <p>Über „Kopie in App öffnen“ kannst du einzelne Dokumente übergeben. Leselicht liest Skripte, WissensTresor speichert Notizen, Tabellen BI importiert CSV und QR Studio öffnet Bilder. Die Apps und Aurora brauchen dafür dieselbe Webadresse. Bei direktem Dateistart erhältst du stattdessen einen Download zum Importieren.</p>
+      <h3>Arbeitsstand</h3><p>Im Menü „Fenster“ sicherst du eine Anordnung. Nach einem Neustart kannst du die letzte Sitzung öffnen. Dokumente, Konten und laufende Aufnahmen der Web-Apps sicherst du in den Apps selbst.</p>
+      <h3>Kurzbefehle</h3><p>Die Tasten gelten auf dem Schreibtisch. Klicke nach der Arbeit in einer Web-App auf die Titelleiste, damit sie wieder wirken. Auf dem Mac heißt die Alt-Taste Option.</p>
+      <div class="key-list">${keys.map(([k, a]) => '<div><kbd>' + k + '</kbd><span>' + a + '</span></div>').join('')}</div>
+      <h3>Terminal</h3><p>Gib „help“ im Terminal ein, um die Befehle zu sehen. Sie betreffen die virtuelle Umgebung in Aurora. Die System-Shell deines Gerätes bleibt getrennt.</p>`;
+  }
+  delegate(area, 'click', 'button', (b) => {
+    const cmd = b.dataset.do;
+    if (cmd === 'again') return paint();
+    if (cmd === 'licenses') return w.reopen({ section: cmd });
+    os.launch(cmd === 'backup' ? 'transfer' : cmd);
+  });
+  setSection(w, topics, args, paint);
+  on(
+    os.events,
+    'mcp',
+    () => {
+      if (['test', 'mcp'].includes(w.section)) paint();
+    },
+    w.signal,
+  );
+}
+export async function connectMCP(os) {
+  os.mcp = [];
+  let api,
+    manager = false;
+  for (const [object, k, legacy] of [
+    [document, 'modelContext', false],
+    [navigator, 'modelContext', false],
+    [window, 'toolManager', true],
+  ]) {
+    try {
+      if (typeof object[k]?.registerTool === 'function') {
+        api = object[k];
+        manager = legacy;
+        break;
+      }
+    } catch {}
+  }
+  if (!api) return;
+  // This allowlist is fixed. User-installed, local, private and tab-only apps are never exposed.
+  const allowed = [...os.apps.values()].filter(
+    (a) => ['builtin', 'web'].includes(a.kind) && !a.features.includes('tab') && a.id !== 'editor',
+  );
+  const schemas = [
+    { q: { type: 'string', maxLength: 100, description: 'Suchbegriff, zum Beispiel Tabellen' } },
+    { id: { type: 'string', enum: allowed.map((a) => a.id) } },
+    {},
+  ];
+  let pending = false;
+  await Promise.all(
+    integration.map(async ([name, title, description], i) => {
+      const props = {
+        description,
+        inputSchema: {
+          type: 'object',
+          properties: schemas[i],
+          required: i === 1 ? ['id'] : [],
+          additionalProperties: false,
+        },
+        annotations: { readOnlyHint: i === 0 },
+      };
+      const execute = async (args = {}, context = {}) => {
+        if (
+          !args ||
+          typeof args !== 'object' ||
+          Array.isArray(args) ||
+          Object.keys(args).some((k) => !Object.hasOwn(schemas[i], k))
+        )
+          return { ok: false, fehler: 'Ungültige Eingabe.' };
+        if (context.signal?.aborted) return { ok: false, fehler: 'Abgebrochen.' };
+        if (!i) {
+          if (args.q !== undefined && (typeof args.q !== 'string' || args.q.length > 100))
+            return { ok: false };
+          return {
+            ok: true,
+            programme: allowed
+              .filter((a) => match([a.name, a.description, a.id].join(' '), args.q || ''))
+              .map((a) => ({ id: a.id, name: a.name, gruppe: groups[a.group]?.[0], aufgabe: a.description })),
+          };
+        }
+        const app = i === 1 && allowed.find((a) => a.id === args.id);
+        if (i === 1 && !app) return { ok: false, fehler: 'App fehlt.' };
+        if (pending || document.querySelector('dialog[open]'))
+          return { ok: false, fehler: 'Eine Bestätigung ist bereits geöffnet.' };
+        pending = true;
+        try {
+          const granted = await showDialog({
+            title: 'WebMCP · ' + title,
+            ok: app ? 'Öffnen' : 'Anordnen',
+            body:
+              '<p>' +
+              esc(
+                app
+                  ? 'Dein Browserassistent möchte „' + app.name + '“ öffnen.'
+                  : 'Dein Browserassistent möchte die sichtbaren Fenster anordnen.',
+              ) +
+              '</p>',
+            focus: '[data-do=cancel]',
+            setup(d, done, error, signal) {
+              if (context.signal) on(context.signal, 'abort', () => done(null), signal);
+            },
+          });
+          if (!granted || context.signal?.aborted) return { ok: false, fehler: 'Abgebrochen.' };
+          if (app) os.launch(app.id);
+          else os.wm.arrange();
+          return { ok: true };
+        } catch {
+          return { ok: false, fehler: 'Aufruf nicht möglich.' };
+        } finally {
+          pending = false;
+        }
+      };
+      try {
+        await api.registerTool(
+          manager
+            ? { name, execute, naturalLanguageProperties: { ...props, title } }
+            : { name, execute, ...props },
+        );
+        os.mcp.push(name);
+      } catch {}
+    }),
+  );
+  os.events.dispatchEvent(new Event('mcp'));
+}

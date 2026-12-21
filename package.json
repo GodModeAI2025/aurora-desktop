@@ -1,0 +1,35 @@
+{
+  "name": "aurora-desktop",
+  "version": "1.0.0",
+  "type": "module",
+  "private": true,
+  "description": "Browser-Schreibtisch mit Fensterverwaltung, lokalem Speicher und HTML-Programmen",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "start": "node scripts/serve.mjs",
+    "test": "node --test tests/*.test.mjs && node tests/server.mjs",
+    "test:browser": "node tests/browser.mjs",
+    "test:apps": "node tests/catalog.mjs",
+    "test:ui": "node tests/browser.mjs && node tests/controls.mjs && node tests/storage.mjs && node tests/notification.mjs && node tests/programs.mjs && node tests/layout.mjs && node tests/touch.mjs && node tests/accessibility.mjs && node tests/resilience.mjs",
+    "test:pages": "node tests/catalog.mjs --pages",
+    "test:integration": "node tests/integration.mjs && node tests/handoff.mjs && node tests/workspace.mjs",
+    "test:webmcp": "node tests/webmcp.mjs",
+    "catalog": "node scripts/catalog.mjs"
+  },
+  "dependencies": {
+    "diff": "9.0.0",
+    "dompurify": "3.5.2",
+    "fflate": "0.8.4",
+    "marked": "18.4.2"
+  },
+  "devDependencies": {
+    "@resvg/resvg-js": "2.6.2",
+    "axe-core": "4.14.1",
+    "esbuild": "0.28.2",
+    "lucide-static": "1.94.0",
+    "playwright": "1.66.1"
+  }
+}

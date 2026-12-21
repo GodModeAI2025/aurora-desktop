@@ -1,0 +1,5 @@
+Aurora Desktop © 2026 GodModeAI2025
+
+Die Oberfläche, das Aurora-Zeichen und die hier implementierte Laufzeit gehören zum Projekt Aurora Desktop. „Abendsee“ ist ein für Aurora mit OpenAI ImageGen erzeugtes Motiv. Die verwendeten Bibliotheken und Gestaltungshilfen sind mit ihren Lizenztexten aufgeführt. Die GitHub-Marke kennzeichnet den Verweis auf GitHub. Sie gehört ihrem jeweiligen Inhaber.
+
+Die über den Katalog gestarteten Programme behalten ihre eigenen Nutzungsbedingungen und Lizenzhinweise. Eine öffentliche Projektseite allein räumt keine zusätzlichen Nutzungsrechte ein.
