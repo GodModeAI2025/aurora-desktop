@@ -45,7 +45,7 @@ Die Tabs müssen im selben Browserprofil unter derselben Adresse laufen. In Safa
 
 Tippe eine Adresse oder einen Suchbegriff ein. Der Stern legt Seiten auf die Startseite. Zur Auswahl stehen Bing, DuckDuckGo, Startpage und Google.
 
-Viele große Webseiten verbieten die Anzeige innerhalb anderer Seiten, darunter GitHub, YouTube, Wikipedia und die meisten Nachrichtenseiten. Eine HTML-Seite kann diese Sperre nicht aufheben. Aurora öffnet solche Adressen in einem eigenen Browserfenster über dem Schreibtisch. Folgst du innerhalb einer Seite einem Link, zeigt das Adressfeld weiter die Seite, die du selbst geöffnet hast. YouTube-Videos spielt der Player zum Einbetten ab, YouTube erfährt dabei die Adresse von Aurora.
+Viele große Webseiten verbieten die Anzeige innerhalb anderer Seiten, darunter GitHub, YouTube und die meisten Nachrichtenseiten. Eine HTML-Seite kann diese Sperre nicht aufheben. Aurora erkennt sie und öffnet die Adresse in einem eigenen Browserfenster über dem Schreibtisch. Hält dein Browser das Fenster zurück, klicke auf **Fenster öffnen**. Folgst du innerhalb einer Seite einem Link, zeigt das Adressfeld weiter die Seite, die du selbst geöffnet hast. YouTube-Videos spielt der Player zum Einbetten ab, YouTube erfährt dabei die Adresse von Aurora.
 
 ## Von einer App zur nächsten
 

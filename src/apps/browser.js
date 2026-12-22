@@ -1,5 +1,15 @@
 import { $, $$, el, esc, on, delegate, jsonGet, jsonPut, parseURL, plain } from '../core/base.js';
-import { engines, firstSites, address, adapt, player, outside, hostOf, isLocked } from '../core/web.js';
+import {
+  engines,
+  firstSites,
+  address,
+  adapt,
+  player,
+  outside,
+  hostOf,
+  isLocked,
+  onRefusal,
+} from '../core/web.js';
 import { btn, icon } from '../ui/icons.js';
 import { menu, showNotice, ask, copyText } from '../ui/panels.js';
 
@@ -8,6 +18,8 @@ const proven = [engines.bing[1], ...firstSites.map((s) => s.url)];
 const rights = 'allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox';
 // Browsers block unencrypted pages inside encrypted ones.
 const plainHTTP = (url) => location.protocol === 'https:' && url.startsWith('http:');
+// Hosts shown in here on request although they looked refused. Lasts until Aurora reloads.
+const insisted = new Set();
 const short = (url) => (url ? hostOf(url) : 'Startseite');
 const valid = (url) => {
   try {
@@ -85,13 +97,13 @@ export function browser(w, os, args) {
       return '';
     }
   }
-  function explain(tab, url) {
-    tab.pane.innerHTML = `<div class="empty">${icon('picture-in-picture-2', 40)}<strong>${esc(short(url))} öffnet in einem eigenen Fenster</strong><p>${plainHTTP(url) ? 'Die Seite wird ohne Verschlüsselung übertragen. Innerhalb von Aurora lässt dein Browser das nicht zu.' : 'Der Anbieter erlaubt keine Anzeige innerhalb anderer Seiten. Das legt er selbst fest, Aurora kann es nicht umgehen.'}</p><div class="actions"><button class="button primary" data-do="apart">Fenster öffnen</button>${plainHTTP(url) ? '' : '<button class="button" data-do="force">Trotzdem hier versuchen</button>'}</div></div>`;
+  function explain(tab, url, found) {
+    tab.pane.innerHTML = `<div class="empty">${icon('picture-in-picture-2', 40)}<strong>${esc(short(url))} öffnet in einem eigenen Fenster</strong><p>${plainHTTP(url) ? 'Die Seite wird ohne Verschlüsselung übertragen. Innerhalb von Aurora lässt dein Browser das nicht zu.' : found ? 'Innerhalb von Aurora lässt sich die Seite nicht anzeigen. Meist verbietet das der Anbieter, manchmal ist sie gerade nicht erreichbar.' : 'Der Anbieter erlaubt keine Anzeige innerhalb anderer Seiten. Das legt er selbst fest, Aurora kann es nicht umgehen.'}</p><div class="actions"><button class="button primary" data-do="apart">Fenster öffnen</button>${plainHTTP(url) ? '' : '<button class="button" data-do="force">Trotzdem hier versuchen</button>'}</div></div>`;
   }
   // Foreign pages keep their own origin, otherwise most of them stay blank without cookies and storage.
   // Pages opened on Aurora's own address do not, because they could then reach into the desktop. After a
   // redirect to that address, or in a frame inside the page, the browser offers no way to prevent it.
-  function load(tab, url, own = new URL(url).origin === location.origin) {
+  function load(tab, url, quiet, own = new URL(url).origin === location.origin) {
     const frame = (tab.frame = el('iframe'));
     frame.title = short(url);
     frame.setAttribute('sandbox', rights + (own ? '' : ' allow-same-origin'));
@@ -108,18 +120,30 @@ export function browser(w, os, args) {
       setTimeout(() => hint.remove(), 12000);
       // Take the origin away from a page that arrived by redirect as soon as it can be told.
       const address = !own && frame.contentDocument?.URL;
-      if (address && address !== 'about:blank' && tab.frame === frame) load(tab, address, true);
+      if (address && address !== 'about:blank' && tab.frame === frame) load(tab, address, quiet, true);
     };
-    tab.pane.replaceChildren(frame, ...(proven.some((start) => url.startsWith(start)) ? [] : [hint]));
+    const known = proven.some((start) => url.startsWith(start));
+    tab.pane.replaceChildren(frame, ...(known ? [] : [hint]));
+    if (own || known || url.startsWith(player) || insisted.has(hostOf(url))) return;
+    tab.pane.append(
+      onRefusal(frame, url, () => {
+        if (tab.frame !== frame) return;
+        tab.frame = null;
+        explain(tab, url, true);
+        // Browsers allow a new window only shortly after a click or a key.
+        const allowed = navigator.onLine && navigator.userActivation?.isActive !== false;
+        if (!quiet && allowed && tab === now()) apart(url);
+      }),
+    );
   }
   function show(tab, quiet) {
     const url = here(tab);
     tab.frame = null;
     if (!url) startPage(tab);
-    else if (plainHTTP(url) || (tab.force !== hostOf(url) && isLocked(url, os.prefs.apart))) {
+    else if (plainHTTP(url) || (!insisted.has(hostOf(url)) && isLocked(url, os.prefs.apart))) {
       explain(tab, url);
       if (!quiet) apart(url);
-    } else load(tab, url);
+    } else load(tab, url, quiet);
     paint();
   }
   function visit(url, tab = now()) {
@@ -193,13 +217,13 @@ export function browser(w, os, args) {
     star,
     apart: () => apart(),
     force: () => {
-      now().force = hostOf(here());
+      insisted.add(hostOf(here()));
       os.configure({ apart: os.prefs.apart.filter((h) => h !== hostOf(here())) });
       show(now());
     },
     remember: () => {
       const host = hostOf(here());
-      now().force = '';
+      insisted.delete(host);
       os.configure({ apart: [host, ...os.prefs.apart.filter((h) => h !== host)].slice(0, 200) });
       show(now());
     },
