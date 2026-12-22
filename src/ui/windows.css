@@ -654,6 +654,14 @@ body.dragging object {
   background: white;
   color-scheme: normal;
 }
+.web-surface .web-probe {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 9px;
+  height: 9px;
+  opacity: 0;
+  pointer-events: none;
+}
 .web-surface .empty {
   overflow: auto;
 }

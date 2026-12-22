@@ -68,12 +68,12 @@ await both(async (browser, name, url) =>
     for (const path of ['/seite1', '/seite2']) {
       await field.fill('https://aurora.test' + path);
       await field.press('Enter');
-      await waitText(w.frameLocator('iframe').locator('p'), path);
+      await waitText(w.frameLocator('iframe:not(.web-probe)').locator('p'), path);
     }
     await btn(w, 'back').click();
-    await waitText(w.frameLocator('iframe').locator('p'), '/seite1');
+    await waitText(w.frameLocator('iframe:not(.web-probe)').locator('p'), '/seite1');
     await btn(w, 'next').click();
-    await waitText(w.frameLocator('iframe').locator('p'), '/seite2');
+    await waitText(w.frameLocator('iframe:not(.web-probe)').locator('p'), '/seite2');
     await waitValue(field, 'https://aurora.test/seite2');
     await closing(p, w);
     await log('Browser mit zwei lokalen Testantworten, Zurück und Vorwärts');

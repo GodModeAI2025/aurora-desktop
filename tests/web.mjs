@@ -4,17 +4,22 @@ import { btn, choice, dock, restart, system, waitText, waitValue } from './actio
 
 await both(async (browser, name, url) => {
   const { p, c, errors } = await setup(browser, url, { reducedMotion: 'reduce' });
-  const seen = [];
+  const seen = [],
+    told = new Set();
   await c.route(/^https:\/\//, (r) => {
     const u = new URL(r.request().url());
     seen.push(u.href);
+    if (r.request().headers().referer?.startsWith(new URL(url).origin)) told.add(u.host);
     if (u.pathname === '/heim')
       return r.fulfill({
         contentType: 'text/html',
         body: `<script>location.replace('${url}#app=calculator')</script>`,
       });
     r.fulfill({
-      contentType: 'text/html',
+      headers: {
+        'content-type': 'text/html',
+        ...(u.host === 'sperre.test' && { 'content-security-policy': "frame-ancestors 'self'" }),
+      },
       body: `<!doctype html><p>${u.host}${u.pathname}${u.search}</p><a href="https://ziel.test/neu" target="_blank">neu</a><script>
         let s; try { localStorage.setItem('a', '1'); s = localStorage.a } catch { s = 'gesperrt' }
         let t; try { t = parent.document.title } catch { t = 'getrennt' }
@@ -24,7 +29,7 @@ await both(async (browser, name, url) => {
   await dock(p, 'browser').click();
   const w = await front(p, 'browser'),
     field = w.locator('.web-address input'),
-    page = w.frameLocator('.web-pane:visible iframe');
+    page = w.frameLocator('.web-pane:visible iframe:not(.web-probe)');
   assert.equal(seen.length, 0, 'Die Startseite lädt nichts aus dem Netz');
   const visit = async (text) => {
     await field.fill(text);
@@ -54,7 +59,7 @@ await both(async (browser, name, url) => {
   await visit('https://www.youtube.com/watch?v=aqz-KE-bpKQ');
   await waitText(page.locator('p'), 'www.youtube-nocookie.com/embed/aqz-KE-bpKQ');
   assert.equal(
-    await w.locator('.web-pane:visible iframe').evaluate((f) => f.referrerPolicy),
+    await w.locator('.web-pane:visible iframe:not(.web-probe)').evaluate((f) => f.referrerPolicy),
     'strict-origin',
   );
   const video = c.waitForEvent('page');
@@ -114,6 +119,22 @@ await both(async (browser, name, url) => {
   await w.getByRole('button', { name: 'Startseite schließen' }).focus();
   await p.keyboard.press('Enter');
   assert.equal(await p.evaluate(() => document.activeElement.dataset.tab), '2');
+  // A refusal nobody knew about is noticed, and the page still opens.
+  await btn(w, 'add').click();
+  const refused = c.waitForEvent('page');
+  await visit('sperre.test/x#teil');
+  await (await refused).waitForURL('https://sperre.test/x#teil');
+  await (await refused).close();
+  await waitText(w.locator('.web-pane:visible'), 'Innerhalb von Aurora lässt sich die Seite nicht anzeigen');
+  assert(!(await p.evaluate(() => localStorage['aurora.1.web'] || '')).includes('sperre.test'));
+  await btn(w, 'force').click();
+  await w.locator('.web-pane:visible iframe').waitFor();
+  assert.equal(await w.locator('.web-probe').count(), 0, 'Trotzdem versuchen prüft nicht noch einmal');
+  await btn(w, 'add').click();
+  await visit('sperre.test/y');
+  await w.locator('.web-pane:visible iframe').waitFor();
+  await w.getByRole('button', { name: 'sperre.test schließen' }).last().click();
+  assert.deepEqual([...told], ['www.youtube-nocookie.com'], 'Nur der Player erfährt Auroras Adresse');
   // The session is saved with every step, not only on leaving. An older Aurora in another tab writes
   // settings without favourites.
   assert(await p.evaluate(() => localStorage['aurora.1.session'].includes('merken.test/x')));
@@ -130,7 +151,11 @@ await both(async (browser, name, url) => {
   const back = await front(p, 'browser');
   assert.deepEqual(
     (await back.locator('[data-tab]').allInnerTexts()).map((t) => t.trim()),
-    ['seite.test', 'github.com', 'merken.test'],
+    ['seite.test', 'github.com', 'merken.test', 'sperre.test'],
+  );
+  await waitText(
+    back.locator('.web-pane:visible'),
+    'Innerhalb von Aurora lässt sich die Seite nicht anzeigen',
   );
   assert.equal(c.pages().length, 1, 'Eine Sitzung öffnet keine Fenster von allein');
   assert.equal(await p.locator('.window[data-app=browser]').count(), 2, 'Offene Tabs bleiben, wie sie sind');

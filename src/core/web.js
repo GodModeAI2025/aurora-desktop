@@ -1,4 +1,4 @@
-import { parseURL } from './base.js';
+import { el, on, parseURL } from './base.js';
 
 export const engines = {
   bing: ['Bing', 'https://www.bing.com/search?q='],
@@ -18,11 +18,10 @@ export const firstSites = [
   { name: 'Excalidraw', url: 'https://excalidraw.com/' },
   { name: 'Windkarte', url: 'https://earth.nullschool.net/' },
 ];
-// Sites that sent X-Frame-Options or frame-ancestors on 22 December 2026. The browser refuses to show
-// them in a frame and does not tell the page, so known ones open in their own window right away.
-// The list only saves a click. Unknown sites offer the same button, and the choice is remembered.
+// Sites that sent X-Frame-Options or frame-ancestors on 22 December 2026. They open in their own window
+// right away. The list only saves the moment that onRefusal needs to find out.
 const locked =
-  'apple.com bahn.de bund.de bundestag.de chatgpt.com claude.ai deepl.com duckduckgo.com duden.de dwd.de ecosia.org facebook.com github.com google.com heise.de instagram.com leo.org linkedin.com metager.de mojeek.com developer.mozilla.org netflix.com openstreetmap.org qwant.com reddit.com search.brave.com spiegel.de stackoverflow.com startpage.com sueddeutsche.de tagesschau.de w3.org wetter.com wikipedia.org x.com ycombinator.com youtube.com zdf.de'.split(
+  'apple.com bahn.de bund.de bundestag.de chatgpt.com claude.ai deepl.com duckduckgo.com duden.de dwd.de ecosia.org facebook.com github.com google.com heise.de instagram.com leo.org linkedin.com metager.de mojeek.com developer.mozilla.org netflix.com openstreetmap.org qwant.com reddit.com search.brave.com spiegel.de stackoverflow.com startpage.com sueddeutsche.de tagesschau.de w3.org wetter.com x.com ycombinator.com youtube.com zdf.de'.split(
     ' ',
   );
 const free = ['https://www.openstreetmap.org/export/embed.html', 'https://www.youtube.com/embed/'];
@@ -33,6 +32,30 @@ export function isLocked(url, remembered = []) {
   if (remembered.includes(host)) return true;
   if (host === 'bing.com') return !new URL(url).pathname.startsWith('/search');
   return inside(host, locked) && !free.some((start) => url.startsWith(start));
+}
+// The browser does not say when it refuses to show a page in a frame, but it can be told. Chromium and
+// Firefox report an error for the same address in an <object>. WebKit leaves the frame out of its
+// resource timings. An unreachable page looks the same. The second request runs without scripts.
+on(performance, 'resourcetimingbufferfull', () => performance.clearResourceTimings());
+export function onRefusal(frame, url, act) {
+  const plain = url.split('#')[0];
+  const timed = () => performance.getEntriesByType('resource').some((e) => e.name.split('#')[0] === plain);
+  frame.addEventListener('load', () => setTimeout(() => timed() || act(), 400), { once: true });
+  const probe = el('iframe', 'web-probe');
+  probe.inert = true;
+  probe.setAttribute('sandbox', 'allow-same-origin');
+  probe.srcdoc = '<meta name="referrer" content="no-referrer">';
+  probe.onload = () => {
+    const page = probe.contentDocument.createElement('object');
+    page.onload = () => probe.remove();
+    page.onerror = () => {
+      probe.remove();
+      act();
+    };
+    page.data = url;
+    probe.contentDocument.body.append(page);
+  };
+  return probe;
 }
 // An address if it looks like one, a search otherwise.
 export function address(input, engine) {
