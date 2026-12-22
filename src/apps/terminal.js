@@ -386,7 +386,7 @@ export class Shell {
         return [...os.apps.values()]
           .filter(
             (app) =>
-              app.kind !== 'page' &&
+              !['page', 'repo'].includes(app.kind) &&
               (!a || (app.name + ' ' + app.id).toLowerCase().includes(a.toLowerCase())),
           )
           .map((app) => app.id.padEnd(27) + app.name)
@@ -492,6 +492,8 @@ export function terminal(w, os) {
     screen.scrollTop = screen.scrollHeight;
   };
   let index = 0;
+  w.live = () =>
+    !!shell.history.length && 'Verlauf und Variablen im Terminal enden. Dateien bleiben erhalten.';
   write(
     'Aurora Terminal · Befehle gelten nur in diesem Schreibtisch.\nhelp zeigt die Übersicht. Probiere apps oder ls -l.',
     'hint',

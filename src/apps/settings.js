@@ -1,5 +1,5 @@
 import { version, licenses } from 'aurora:assets';
-import { $, $$, esc, plain, fail, choose, delegate, on, jsonPut, base64, match } from '../core/base.js';
+import { $, $$, el, esc, plain, fail, choose, delegate, on, jsonPut, match } from '../core/base.js';
 import { initialPins, groups, github } from '../catalog.js';
 import { icon, logo, btn, link, appIcon } from '../ui/icons.js';
 import { showDialog, showNotice, safe } from '../ui/panels.js';
@@ -42,11 +42,32 @@ function setSection(w, sections, args, paint) {
 function pref(title, control, note = '') {
   return `<div class="pref"><span>${esc(title)}${note ? '<small>' + esc(note) + '</small>' : ''}</span>${control}</div>`;
 }
+// Any picture the browser can read, reduced to screen size. Drawing it again also drops its metadata.
+async function picture(file) {
+  const bitmap = await createImageBitmap(file).catch(() => fail('Das Bild konnte nicht geöffnet werden.'));
+  const scale = Math.min(1, 3840 / Math.max(bitmap.width, bitmap.height)),
+    canvas = el('canvas');
+  canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+  canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+  const c = canvas.getContext('2d');
+  c.fillStyle = '#fff';
+  c.fillRect(0, 0, canvas.width, canvas.height);
+  c.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close();
+  return new Promise((resolve, reject) =>
+    canvas.toBlob(
+      (blob) => (blob ? resolve(blob) : reject(Error('Das Bild konnte nicht geöffnet werden.'))),
+      'image/jpeg',
+      0.88,
+    ),
+  );
+}
 const row = (key, name) => `<button class="button" data-do="${key}">${esc(name)}</button>`;
 export function settings(w, os, args) {
   const area = nav(w, preferences);
   function paint() {
-    const p = os.prefs;
+    const p = os.prefs,
+      { monitors } = os;
     const toggle = (key, name, invert = false) => `<label class="pref"><span>${esc(name)}</span>
       <input type="checkbox" data-pref="${key}" ${invert ? 'data-invert' : ''} ${p[key] !== invert ? 'checked' : ''}></label>`;
     const scale = (name, key, min, max) =>
@@ -58,11 +79,13 @@ export function settings(w, os, args) {
       look: `<h2>Hintergrund</h2><div class="wall-grid">${Object.entries(walls)
         .map(
           ([k, name]) =>
-            `<button data-wall="${k}" aria-pressed="${k === p.wall}"><span class="swatch ${k}"></span>${name}</button>`,
+            `<button data-wall="${k}" aria-pressed="${k === monitors.wall}"><span class="swatch ${k}"></span>${name}</button>`,
         )
         .join('')}</div>
-        <div class="pref-group">${pref('Eigenes Bild', row('custom', 'Auswählen …') + (os.customWall ? btn('remove', 'trash-2', 'Eigenes Bild entfernen') : ''), 'JPEG, PNG oder WebP bis 1,5 MB')}
-        ${p.wall !== 'custom' && os.customWall ? pref('Gespeichertes Bild', row('again', 'Verwenden')) : ''}
+        <div class="pref-group">${pref('Eigenes Bild', row('custom', 'Auswählen …') + (os.picture ? btn('remove', 'trash-2', 'Eigenes Bild entfernen') : ''), 'Wird auf Bildschirmgröße verkleinert und bleibt auf diesem Gerät.')}
+        ${monitors.wall !== 'custom' && os.picture ? pref('Gespeichertes Bild', row('again', 'Verwenden')) : ''}
+        ${pref('Monitor ' + monitors.n, row('monitor', 'Neuer Monitor'), 'Der Hintergrund gilt für diesen Tab. Jeder weitere Tab ist ein eigener Monitor mit eigenem Hintergrund.')}</div>
+        <h3>Für alle Monitore</h3><div class="pref-group">
         ${pref(
           'Akzentfarbe',
           '<select data-pref="accent" aria-label="Akzentfarbe">' +
@@ -134,29 +157,24 @@ export function settings(w, os, args) {
   delegate(area, 'click', 'button', (b) =>
     safe(async () => {
       const k = b.dataset.do;
-      if (b.dataset.wall) return os.configure({ wall: b.dataset.wall });
-      if (k === 'custom') {
-        const [file] = await choose('image/jpeg,image/webp,image/png');
-        if (!file) return;
-        if (file.size > 1572864 || !/^image\/(?:jpeg|png|webp)$/.test(file.type))
-          fail('Verwende ein JPEG-, PNG- oder WebP-Bild bis 1,5 MB.');
-        const data = 'data:' + file.type + ';base64,' + base64(new Uint8Array(await file.arrayBuffer()));
-        const picture = new Image();
-        picture.src = data;
-        try {
-          await picture.decode();
-        } catch {
-          fail('Das Bild konnte nicht geöffnet werden.');
-        }
-        if (!jsonPut('wallpaper', data)) fail('Zu wenig Speicher für dieses Bild.');
-        os.customWall = data;
-        os.configure({ wall: 'custom' });
+      if (b.dataset.wall) {
+        os.monitors.wall = b.dataset.wall;
+        return;
       }
-      if (k === 'again') os.configure({ wall: 'custom' });
+      if (k === 'monitor') return os.monitors.add();
+      if (k === 'custom') {
+        const [file] = await choose('image/*');
+        if (!file) return;
+        if (file.size > 50e6) fail('Wähle ein Bild bis 50 MB.');
+        await os.setPicture(await picture(file));
+        os.monitors.wall = 'custom';
+        if (!os.fs.db) showNotice('Ohne Browserspeicher bleibt das Bild nur bis zum Schließen.');
+      }
+      if (k === 'again') os.monitors.wall = 'custom';
       if (k === 'remove') {
-        os.customWall = '';
-        jsonPut('wallpaper', '');
-        os.configure({ wall: os.prefs.wall === 'custom' ? 'lake' : os.prefs.wall });
+        await os.setPicture(null);
+        if (os.monitors.wall === 'custom') os.monitors.wall = 'lake';
+        else paint();
       }
       if (k === 'reset') os.configure({ pins: initialPins });
       if (k === 'history') {
@@ -309,6 +327,12 @@ export function help(w, os, args) {
       ['Alt + N', 'Neues Dokument'],
       ['Alt + ↑', 'Fensterübersicht'],
       ['Alt + ← / →', 'Fenster links oder rechts anordnen'],
+      ['Alt + Umschalt + ← → ↑ ↓', 'Hälften'],
+      ['Alt + Umschalt + U I J K', 'Viertel'],
+      ['Alt + Umschalt + D F G', 'Drittel'],
+      ['Alt + Umschalt + E R T', 'Zwei Drittel'],
+      ['Alt + Umschalt + ↵ / C / ⌫', 'Maximieren, zentrieren, zurück'],
+      ['Alt + Umschalt + N', 'Fenster auf den nächsten Monitor schieben'],
       ['Alt + J', 'Fenster wechseln'],
       ['Alt + M', 'Fenster minimieren'],
       ['Alt + D', 'Schreibtisch zeigen oder Fenster zurückholen'],
@@ -345,20 +369,31 @@ export function help(w, os, args) {
       area.innerHTML = `<h2>Deine Daten</h2>
        <p>Der Schreibtisch speichert seine Dateien im Browserprofil. Das Dock, die Ansicht und die Fensterpositionen liegen ebenfalls auf diesem Gerät. Wenn du Websitedaten löschst oder im privaten Modus arbeitest, können Änderungen verloren gehen.</p>
        <p>Die Programme im Webkatalog laden beim Öffnen die jeweilige Projektseite. Diese Apps verarbeiten Daten nach ihren eigenen Regeln. Anwendungen mit derselben Webadresse einschließlich Port teilen sich den Speicherbereich. Öffne nur vertrauenswürdige Apps.</p>
+       <p>Der Browser in Aurora lädt Webseiten direkt von ihrem Anbieter. Suchbegriffe gehen an den gewählten Suchdienst. Besuchte Adressen merkt sich Aurora nur in diesem Browserprofil. Du kannst die Liste auf der Startseite des Browsers leeren. Favoriten, Suchdienst und die Anbieter, für die du „Eigenes Fenster“ gewählt hast, stehen auch in der Datensicherung. Eine gesicherte Anordnung enthält die offenen Adressen. Spielst du ein YouTube-Video ab, erfährt YouTube die Adresse von Aurora.</p>
        <p>Eigene HTML-Pakete laufen als getrennte, eingeschränkte Dokumente. Die Dateischnittstelle gibt ihnen einen eigenen Ordner. Weitere Texte teilst du über einen Dialog. Eine Sandbox bietet keinen vollständigen Schutz vor fremdem Code oder verlinkten Inhalten.</p>
        <p>Aurora verwendet keine Analyse-Tracker und lädt keine eigenen Dokumente in eine Cloud. Eine Webadresse oder ein Projektdienst kann eine Netzverbindung aufbauen. Der Browser fragt nach erforderlichen Berechtigungen.</p>
        ${row('backup', 'Datensicherung öffnen')}`;
       return;
     }
     area.innerHTML = `<h2>Loslegen</h2>
-      <p>Öffne eine App mit einem Klick. Ziehe ein Fenster an einen Bildschirmrand oder verwende die drei Punkte in seiner Titelleiste. Die Übersicht zeigt alle Fenster des aktuellen Schreibtischs.</p>
+      <p>Öffne eine App mit einem Klick. Die drei Punkte in der Titelleiste eines Fensters zeigen seine Optionen. Die Übersicht zeigt alle Fenster des aktuellen Schreibtischs.</p>
       <div class="actions">${row('library', 'Programme')}${row('files', 'Dateien')}${row('settings', 'Einstellungen')}</div>
       <h3>Apps und Dokumente</h3>
       <p>Lege Programme per Kontextmenü im Dock ab. Über „App hinzufügen“ installierst du eigene HTML-Apps. In „Dateien“ öffnest du lokale Dokumente mit einem Klick. Im Schreibraum kannst du alte Fassungen wiederherstellen.</p>
-      <p>Einige Apps benötigen für Gerätefreigaben oder ein eigenes Fenster den Start in einem separaten Tab. Verwende den Pfeil rechts in der Titelleiste. Für Webseiten mit Einbettungsschutz gibt es dieselbe Möglichkeit.</p>
+      <p>Einige Apps benötigen für Gerätefreigaben oder ein eigenes Fenster den Start in einem separaten Tab. Verwende den Pfeil rechts in der Titelleiste. </p>
       ${os.local ? '<p>Für Module und größere Projekte starte die lokale Ausgabe über Start.command auf dem Mac oder mit „node start.mjs“. Der Direktstart der HTML-Datei unterstützt nur einen Teil der Apps.</p>' : ''}
       <p>Über „Kopie in App öffnen“ kannst du einzelne Dokumente übergeben. Leselicht liest Skripte, WissensTresor speichert Notizen, Tabellen BI importiert CSV und QR Studio öffnet Bilder. Die Apps und Aurora brauchen dafür dieselbe Webadresse. Bei direktem Dateistart erhältst du stattdessen einen Download zum Importieren.</p>
-      <h3>Arbeitsstand</h3><p>Im Menü „Fenster“ sicherst du eine Anordnung. Nach einem Neustart kannst du die letzte Sitzung öffnen. Dokumente, Konten und laufende Aufnahmen der Web-Apps sicherst du in den Apps selbst.</p>
+      <h3>Fenster anordnen</h3>
+      <p>Ziehe ein Fenster an eine Seite für eine Hälfte, in eine Ecke für ein Viertel und nach oben, um es zu maximieren. Der untere Rand bietet Drittel und zwei Drittel an. Auf einem hochkant stehenden Bildschirm liegen die Teile übereinander. Dort findest du obere Hälfte, Drittel, zwei Drittel und untere Hälfte am linken und rechten Rand, der untere Rand ergibt die untere Hälfte. Alle Aufteilungen, auch zwei Drittel in der Mitte, zeigt „Anordnen …“ in den Fensteroptionen oder ein Rechtsklick auf den grünen Knopf.</p>
+      <p>Die Buchstaben entsprechen denen von Magnet. Statt Alt + Umschalt kannst du Strg + Alt drücken, solange kein anderes Programm diese Tasten abfängt. Steht der Cursor in einem Textfeld, wirkt Strg + Alt mit den Pfeilen, auf dem Mac auch mit den Buchstaben. Die übrigen Kürzel gelten wieder, sobald du auf eine freie Stelle der Titelleiste klickst.</p>
+      <h3>Mehrere Monitore</h3>
+      <p>Jeder Tab mit Aurora ist ein eigener Monitor. Er hat eigene Fenster, drei eigene Schreibtische und einen eigenen Hintergrund. Dateien, Dock und Einstellungen gelten für alle. Lege die Tabs in getrennte Browserfenster, um sie auf mehrere Bildschirme zu verteilen.</p>
+      <p>Schiebe ein Fenster über seine Optionen, mit der Tastatur oder durch Ziehen auf einen anderen sichtbaren Monitor. Dokumente und Textvergleiche öffnen dort mit demselben Stand. Laufende Web-Apps, Vorschauen und das Terminal starten dort neu, Aurora fragt vorher nach. Unter „Monitore“ holst du ein Fenster zurück.</p>
+      <h3>Browser</h3>
+      <p>Tippe in das Adressfeld eine Webadresse oder einen Suchbegriff. Der Stern legt die Seite auf die Startseite des Browsers. Tabs, Favoriten und Verlauf liegen in deinem Browserprofil.</p>
+      <p>Viele große Webseiten verbieten die Anzeige innerhalb anderer Seiten, darunter GitHub, YouTube und die meisten Nachrichtenseiten. Solche Adressen öffnen in einem eigenen Browserfenster über Aurora. Bleibt eine unbekannte Seite leer, wähle „Eigenes Fenster“, Aurora merkt sich das, bis du den Verlauf leerst. YouTube-Videos laufen über den Player zum Einbetten.</p>
+      <p>Folgst du innerhalb einer Seite einem Link, erfährt Aurora die neue Adresse nicht. Das Adressfeld und „Zurück“ beziehen sich deshalb auf Seiten, die du hier selbst geöffnet hast. Kamera, Mikrofon und Standort sind für Webseiten im Browser gesperrt. In Safari kann ein Zurück-Knopf innerhalb einer Seite den ganzen Tab zurückblättern. Über „Vorwärts“ kommst du wieder zu Aurora und öffnest dort die letzte Sitzung.</p>
+      <h3>Arbeitsstand</h3><p>Im Menü „Fenster“ sicherst du eine Anordnung je Monitor. Nach einem Neustart kannst du die letzte Sitzung öffnen. Dokumente, Konten und laufende Aufnahmen der Web-Apps sicherst du in den Apps selbst.</p>
       <h3>Kurzbefehle</h3><p>Die Tasten gelten auf dem Schreibtisch. Klicke nach der Arbeit in einer Web-App auf die Titelleiste, damit sie wieder wirken. Auf dem Mac heißt die Alt-Taste Option.</p>
       <div class="key-list">${keys.map(([k, a]) => '<div><kbd>' + k + '</kbd><span>' + a + '</span></div>').join('')}</div>
       <h3>Terminal</h3><p>Gib „help“ im Terminal ein, um die Befehle zu sehen. Sie betreffen die virtuelle Umgebung in Aurora. Die System-Shell deines Gerätes bleibt getrennt.</p>`;

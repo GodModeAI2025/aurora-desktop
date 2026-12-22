@@ -16,6 +16,7 @@ await both(async (browser, name, url) => {
   const allowed = new Set([
     new URL(url).origin,
     'https://godmodeai2025.github.io',
+    'https://thinkdifferentai.de',
     'https://cdnjs.cloudflare.com',
     'https://fonts.googleapis.com',
     'https://fonts.gstatic.com',

@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { zipSync, strToU8 } from 'fflate';
 import { catalog, findApp, initialPins, site } from '../src/catalog.js';
-import { bounds, initial, tile, resize, targetFor } from '../src/core/geometry.js';
+import { address, adapt, outside, isLocked, firstSites } from '../src/core/web.js';
+import { bounds, initial, tile, resize, targetFor, fits, modes } from '../src/core/geometry.js';
 import {
   Volume,
   backupLimits,
@@ -22,12 +23,13 @@ import { inspectBackup, applyBackup } from '../src/core/recovery.js';
 const fresh = () => new Volume().start('Erster Text');
 test('Verzeichnis mit eindeutigen Namen und festen Zielen', () => {
   const apps = catalog({});
-  assert.equal(apps.size, 95);
+  assert.equal(apps.size, 124);
   for (const a of apps.values()) {
     assert.equal(findApp(apps, a.name), a);
     if (a.url) {
-      assert(a.url.startsWith(site));
-      assert(a.url.endsWith('/'));
+      if (a.kind === 'repo') assert.equal(a.url, a.repo);
+      else if (a.id === 'ThinkDifferentThinkAI') assert.equal(a.url, 'https://thinkdifferentai.de/');
+      else assert(a.url.startsWith(site) && a.url.endsWith('/'));
       assert(a.repo.startsWith('https://github.com/GodModeAI2025/'));
     }
   }
@@ -49,6 +51,74 @@ test('Nur Webseiten ohne eingebettete Zugangsdaten', () => {
   ])
     assert.throws(() => parseURL(s, true));
 });
+test('Browser unterscheidet Adresse und Suche und kennt gesperrte Seiten', () => {
+  const at = (t, e) => address(t, e);
+  assert.equal(at(' example.org '), 'https://example.org/');
+  assert.equal(at('example.org:8443/a?b=c#d'), 'https://example.org:8443/a?b=c#d');
+  assert.equal(at('http://example.org'), 'http://example.org/');
+  assert.equal(
+    at('wetter morgen & übermorgen'),
+    'https://www.bing.com/search?q=wetter%20morgen%20%26%20%C3%BCbermorgen',
+  );
+  for (const t of [
+    'wetter',
+    '3.5',
+    'v2.0',
+    '1.2.3',
+    '12:30',
+    'was ist example.org',
+    'a@b.de',
+    'frage: warum?',
+  ])
+    assert(at(t, 'duck').startsWith('https://duckduckgo.com/?q='), t);
+  assert.equal(at("what's new"), 'https://www.bing.com/search?q=what%27s%20new');
+  for (const t of [
+    '',
+    '  ',
+    'javascript:alert(1)',
+    'file:///etc/passwd',
+    'data:text/html,x',
+    'https://name:pw@example.org',
+    'name:pw@example.org',
+    'name:p#w/x?@example.org',
+  ])
+    assert.throws(() => at(t), undefined, t);
+  for (const [t, u] of [
+    ['192.168.178.1', 'http://192.168.178.1/'],
+    ['localhost:3000/a?b=c', 'http://localhost:3000/a?b=c'],
+    ['[::1]:8080', 'http://[::1]:8080/'],
+  ])
+    assert.equal(at(t), u);
+  for (const u of [
+    'https://github.com/a',
+    'https://gist.github.com/',
+    'https://www.youtube.com/',
+    'https://www.bing.com/maps',
+  ])
+    assert(isLocked(u), u);
+  for (const u of [
+    'https://www.bing.com/search?q=x',
+    'https://example.org/',
+    'https://notgithub.com/',
+    ...firstSites.map((s) => s.url),
+  ])
+    assert(!isLocked(u), u);
+  assert(isLocked('https://www.example.org/x', ['example.org']));
+  const player = 'https://www.youtube-nocookie.com/embed/aqz-KE-bpKQ';
+  for (const u of [
+    'https://www.youtube.com/watch?v=aqz-KE-bpKQ&t=4',
+    'https://youtu.be/aqz-KE-bpKQ',
+    'https://m.youtube.com/shorts/aqz-KE-bpKQ',
+  ])
+    assert.equal(adapt(u), player);
+  assert.equal(
+    adapt('https://www.youtube.com/watch?v=..%2Fevil'),
+    'https://www.youtube.com/watch?v=..%2Fevil',
+  );
+  assert.equal(outside(player), 'https://www.youtube.com/watch?v=aqz-KE-bpKQ');
+  assert.equal(outside('https://example.org/'), 'https://example.org/');
+  assert(!isLocked(player));
+});
 test('Fenstergrenzen, freie Größe und vier Kacheln', () => {
   for (const w of [718, 849, 1360, 1920])
     for (const h of [510, 752, 1019]) {
@@ -67,6 +137,51 @@ test('Fenstergrenzen, freie Größe und vier Kacheln', () => {
           }
       assert.deepEqual(bounds({ x: -2, y: 4000, w: 9999, h: 9000 }, v), tile('max', v));
     }
+});
+test('Hälften, Drittel und Zwei-Drittel im Quer- und Hochformat', () => {
+  for (const v of [
+    { w: 1360, h: 740 },
+    { w: 1921, h: 997 },
+    { w: 1080, h: 1790 },
+    { w: 1000, h: 1001 },
+  ]) {
+    const tall = v.h > v.w,
+      [x, w, y, h] = tall ? ['y', 'h', 'x', 'w'] : ['x', 'w', 'y', 'h'];
+    const [a, b, c] = ['third-1', 'third-2', 'third-3'].map((m) => tile(m, v));
+    // Lückenlos bis auf den Abstand, gleich groß bis auf einen Pixel, volle Höhe quer dazu.
+    assert.deepEqual([a[x], a[x] + a[w] + 6, b[x] + b[w] + 6, c[x] + c[w]], [0, b[x], c[x], v[w]]);
+    assert(Math.max(a[w], b[w], c[w]) - Math.min(a[w], b[w], c[w]) <= 1);
+    for (const m of ['third-1', 'two-2', 'two-3'])
+      assert.deepEqual([tile(m, v)[y], tile(m, v)[h]], [0, v[h]]);
+    assert.equal(tile('two-1', v)[w], b[x] + b[w]);
+    assert.equal(tile('two-3', v)[x], b[x]);
+    const top = tile('top', v),
+      bottom = tile('bottom', v);
+    assert.deepEqual([top.w, bottom.w, top.h + bottom.h + 6], [v.w, v.w, v.h]);
+    for (const m of modes.slice(1)) assert(fits(m, v), m);
+    assert.equal(targetFor(v.w / 2, 3, v), 'max');
+    assert.equal(targetFor(3, 100, v), tall ? 'top' : 'left');
+    assert.equal(targetFor(3, v.h - 100, v), tall ? 'bottom' : 'left');
+    const along = (n) => (tall ? targetFor(3, 150 + (v.h - 300) * n, v) : targetFor(v.w * n, v.h - 3, v));
+    assert.deepEqual([0.1, 0.3, 0.5, 0.7, 0.9].map(along), [
+      'third-1',
+      'two-1',
+      'third-2',
+      'two-3',
+      'third-3',
+    ]);
+    assert.equal(targetFor(v.w / 2, v.h - 3, v), tall ? 'bottom' : 'third-2');
+    assert.equal(targetFor(v.w / 2, v.h / 2, v), '');
+  }
+  // Zu kleine Flächen bieten nur, was noch bedienbar ist.
+  const small = { w: 700, h: 440 };
+  assert(!fits('third-1', small) && !fits('left-top', small) && fits('left', small));
+  assert.equal(targetFor(3, 3, small), 'left');
+  assert.deepEqual(
+    [100, 600].map((x) => targetFor(x, 438, small)),
+    ['two-1', 'two-3'],
+  );
+  assert.equal(targetFor(100, 298, { w: 420, h: 300 }), '');
 });
 test('Dateinamen ohne versteckte Ordnerwechsel', () => {
   for (const n of ['..', '', ' / ', '\x00', 'a/b', 'a\\b', '\u202efoo']) assert.throws(() => checkName(n));

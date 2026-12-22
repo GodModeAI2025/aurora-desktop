@@ -9,6 +9,8 @@ Aurora trennt Programmkatalog, Fensterverwaltung, Datenspeicher und Werkzeuge. D
 | [main.js](../src/main.js) | Start, Voreinstellungen, Verknüpfungen und Auswahl der Anwendung |
 | [catalog.js](../src/catalog.js) | Stabile IDs, Titel, Kategorien, Funktionsbedarf und feste Projektadressen |
 | [windows.js](../src/core/windows.js) und [geometry.js](../src/core/geometry.js) | Reihenfolge, Fokus, Anordnung, Größen, Vorschau, Wechsel der Arbeitsbereiche und Sitzungen |
+| [monitors.js](../src/core/monitors.js) | Nummer des Tabs, Nachrichten zwischen Tabs, Verschieben von Fenstern, Hintergrund je Monitor |
+| [web.js](../src/core/web.js) und [browser.js](../src/apps/browser.js) | Adresse oder Suche erkennen, gesperrte Seiten, Tabs und Favoriten des Browsers |
 | [ui](../src/ui/) | Menüs, Dock, Symbole, Suche, Dialoge und Gestaltung |
 | [volume.js](../src/core/volume.js) | Virtuelles Dateisystem mit IndexedDB, Versionsprüfung und Aktualisierung zwischen Tabs |
 | [apps](../src/apps/) | Integrierte Werkzeuge, gesonderte Ausführung von HTML-Paketen und Übergabe an Web-Apps |
@@ -18,6 +20,14 @@ Aurora trennt Programmkatalog, Fensterverwaltung, Datenspeicher und Werkzeuge. D
 App-IDs sind stabil. Der Link [#app=qr-studio](https://godmodeai2025.github.io/aurora-desktop/#app=qr-studio) öffnet beispielsweise den QR-Generator. Importierte Apps, direkte Pop-ups, Befehle und die Anlage eines neuen Textdokuments können über solche Links nicht automatisch gestartet werden.
 
 Ein Fenster behält beim Minimieren und beim Schreibtischwechsel sein aktuelles Dokument. Die Übersicht verwendet die bestehenden Fenster. Beim Schließen werden die zum Fenster gehörenden Ereignisse, Kanäle und Timer freigegeben. Eine gespeicherte Anordnung beschreibt Programme, Positionen, Fensterzustände und bei Aurora-Dateien den Pfad. Nach einem Neustart öffnet der Benutzer die Sitzung ausdrücklich. Eine laufende Videokonferenz oder Aufnahme muss in der jeweiligen App verwaltet werden.
+
+## Wie Tabs zu Monitoren werden
+
+1. Beim Start fordert jeder Tab über die [Web Locks API](https://developer.mozilla.org/en-US/docs/Web/API/Web_Locks_API) die kleinste freie Nummer an und hält sie, solange er offen ist. Der Browser gibt sie beim Schließen und nach einem Absturz selbst frei. Nach dem Neuladen bekommt ein Tab seine alte Nummer zurück.
+2. Die Tabs melden sich über einen `BroadcastChannel` mit ihren Fenstertiteln. Sitzung, gesicherte Anordnung und Hintergrund liegen je Nummer getrennt. Der erste Monitor verwendet die bisherigen Speicherplätze weiter. Einstellungen gelten für alle, jeder Tab übernimmt Änderungen der anderen. Favoriten und Suchdienst haben einen eigenen Schlüssel, damit ein noch offener Tab mit einer älteren Aurora-Fassung sie nicht überschreibt.
+3. Ein Dokument im Browser kann seinen Tab nicht verlassen. Beim Verschieben öffnet der Zieltab deshalb dasselbe Programm mit Datei, Größe und Aufteilung. Das Ausgangsfenster schließt erst nach der Bestätigung des Zieltabs. Bleibt sie aus, bleibt das Fenster stehen. Empfangene Einträge werden wie eine gespeicherte Sitzung geprüft. Ein Programm mit ungesichertem Text gibt ihn über `carry` nur dieser Nachricht mit, in die Sitzung gelangt er nicht. Was beim Neustart verloren geht, meldet es über `live`. Aurora nennt es in der Rückfrage.
+4. Beim Ziehen über den Rand liefert der Browser weiter Mauspositionen in Bildschirmkoordinaten. Der andere Tab rechnet sie in seine Fläche um. Das setzt 100 % Seitenzoom und nebeneinander sichtbare Browserfenster voraus.
+5. Hintergrundbilder werden auf höchstens 3.840 Pixel Kantenlänge verkleinert, neu als JPEG geschrieben und in IndexedDB abgelegt. Dabei entfallen Aufnahmeort und andere Bildangaben. Die Datensicherung enthält sie nicht.
 
 ## Wie Dateien gespeichert werden
 
@@ -31,9 +41,9 @@ Die Datenbank schützt den abgeschlossenen Schreibvorgang. Ein abrupt geschlosse
 
 ## Welche Programme wo laufen
 
-- **Katalog**. Für feste Projektadressen verwendet Aurora [eingebettete Browserfenster](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/iframe). Kamera, Mikrofon und Bildschirmfreigabe werden nach Programmeintrag eingeschränkt. Apps derselben Herkunft teilen technisch einen Vertrauensbereich. Ein eigener Tab erlaubt andere Fensterfunktionen und ändert die Herkunft einer Seite nicht.
+- **Katalog**. Für feste Projektadressen verwendet Aurora [eingebettete Browserfenster](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/iframe). Kamera, Mikrofon, Bildschirmfreigabe und Standort werden nach Programmeintrag eingeschränkt. Apps derselben Herkunft teilen technisch einen Vertrauensbereich. Ein eigener Tab erlaubt andere Fensterfunktionen und ändert die Herkunft einer Seite nicht.
 - **Übergabe**. [handoff.js](../src/apps/handoff.js) prüft Ziel, Dateityp, aktuelle Fassung und Dokumentadresse. Nach Auswahl und Bestätigung wird eine einzige Kopie über den Importweg der Ziel-App übergeben. Schlägt die Prüfung fehl, bleibt das Original in Aurora.
-- **Webfenster**. Manuell eingegebene Adressen laufen mit eingeschränkten Rechten. Webseiten mit eigenem Einbettungsschutz können den separaten Tab erfordern.
+- **Browser**. Fremde Adressen laufen in einem Rahmen mit `sandbox`. Sie behalten ihre eigene Herkunft, weil viele Seiten ohne Cookies und Speicher leer bleiben. Kamera, Mikrofon, Bildschirmfreigabe und Standort sind gesperrt, das direkte Umleiten des Schreibtischs ebenfalls. In WebKit kann `history.back()` in einer Seite trotzdem den ganzen Tab zurückblättern. Öffnest du eine Seite auf Auroras eigener Adresse, bekommt sie keine gemeinsame Herkunft. Zwei Fälle kann Aurora nicht verhindern. Leitet eine fremde Seite dorthin weiter, läuft das Ziel bis zum Ende des Ladens mit gemeinsamer Herkunft, erst dann lädt Aurora es ohne neu. Bettet eine fremde Seite selbst eine solche Adresse ein, behält der innere Rahmen sie. In beiden Fällen läuft Code, der bereits auf Auroras Adresse veröffentlicht ist. Lege dort nur Projekte ab, denen du vertraust. YouTubes Player bekommt als einzige Seite die Herkunft von Aurora als Referrer, sonst verweigert er die Wiedergabe. Der Browser verrät einer Seite nicht, ob ein Rahmen wegen `X-Frame-Options` oder `frame-ancestors` leer bleibt. Aurora führt deshalb eine kurze Liste bekannter Anbieter und merkt sich, was du selbst als gesperrt markierst.
 - **Eigene Apps**. [packages.js](../src/core/packages.js) prüft Dateinamen und bindet lokale Ressourcen ein. [install.js](../src/apps/install.js) lädt Code in ein Sandbox-Fenster ohne gemeinsame Herkunft. Beim [Nachrichtenaustausch](https://developer.mozilla.org/en-US/docs/Web/API/Window/postMessage) wird das sendende Fenster mit der erwarteten Instanz abgeglichen. Der Dateikanal hat einen eigenen Datenordner. Installiere nur vertrauenswürdigen Code.
 - **Terminal**. Befehle, einfache Skripte und Umleitungen arbeiten mit der virtuellen Umgebung von Aurora. Befehle erhalten keinen allgemeinen Zugriff auf das Betriebssystem.
 

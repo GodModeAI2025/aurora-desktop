@@ -221,6 +221,10 @@
   pointer-events: none;
   z-index: 2;
 }
+/* A window dragged over from another monitor has no window of its own here yet. */
+#snap.above {
+  z-index: 4;
+}
 #dockbar {
   z-index: 12;
   position: absolute;
@@ -481,6 +485,101 @@
 .control-grid .tool:hover,
 .space-choices [aria-pressed='false']:hover {
   background: var(--soft);
+}
+.layouts {
+  display: grid;
+  gap: 7px;
+  margin-bottom: 14px;
+}
+.layouts > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.layouts span {
+  flex: 1;
+  color: var(--secondary);
+}
+.layouts button {
+  position: relative;
+  height: max(32px, var(--hit));
+  aspect-ratio: var(--ratio);
+  padding: 0;
+  border-radius: 6px;
+  background: var(--control);
+  box-shadow: 0 0 0 1px var(--control-border);
+  display: grid;
+  place-items: center;
+}
+.layouts i {
+  position: absolute;
+  border-radius: 4px;
+  background: var(--accent);
+  opacity: 0.55;
+}
+.layouts button:is(:hover, :focus-visible, [aria-pressed='true']) i {
+  opacity: 1;
+}
+.layouts button[aria-pressed='true'] {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.layouts button:disabled {
+  opacity: 0.35;
+}
+.monitor-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.monitor-choices button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: max(32px, var(--hit));
+  padding: 4px 11px;
+  border-radius: 9px;
+  background: var(--control);
+  box-shadow: 0 0 0 1px var(--line2);
+}
+.monitors {
+  margin-bottom: 14px;
+}
+.monitor,
+.monitor-window {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+}
+.monitor:not(:first-child) {
+  margin-top: 6px;
+  border-top: 1px solid var(--line2);
+}
+.monitor > span {
+  margin-left: auto;
+  color: var(--secondary);
+}
+.monitor.this .ic {
+  color: var(--accent);
+}
+.monitor-window {
+  padding-left: 27px;
+}
+.monitor-window span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#system [data-do='monitors'] {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-variant-numeric: tabular-nums;
+}
+#system [data-do='monitors'][hidden] {
+  display: none;
 }
 .range {
   display: flex;

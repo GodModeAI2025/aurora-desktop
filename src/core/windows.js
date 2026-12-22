@@ -1,5 +1,6 @@
-import { $, el, esc, uid, on, delegate, isNarrow, jsonGet, jsonPut, report, clamp } from './base.js';
-import { bounds, initial, tile, resize, targetFor } from './geometry.js';
+import { $, $$, el, esc, uid, on, delegate, isNarrow, jsonGet, jsonPut, report, clamp } from './base.js';
+import { bounds, initial, tile, resize, targetFor, modes, fits, smallest, upright } from './geometry.js';
+import { layouts } from '../ui/layouts.js';
 import { icon, btn, appIcon } from '../ui/icons.js';
 import { menu, hidePopup, showError, safe, showNotice, confirmAction } from '../ui/panels.js';
 
@@ -16,7 +17,6 @@ const sizes = {
   transfer: [695, 535],
   MDDIFF: [916, 575],
 };
-const modes = ['', 'max', 'left', 'right', 'left-top', 'left-bottom', 'right-top', 'right-bottom'];
 const handles = ['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw'];
 const chrome = `<div class="titlebar" data-grab="move">
   <div class="traffic">
@@ -36,7 +36,8 @@ export class Windows {
     this.os = os;
     this.root = $('#windows');
     this.stage = $('#stage');
-    this.last = jsonGet('session', null);
+    this.hint = $('#snap');
+    this.last = jsonGet(os.monitors.slot('session'), null);
     this.space = clamp(Number(this.last?.space) || 0, 0, 2);
     this.ro = new ResizeObserver(() => this.reflow());
     this.ro.observe(this.stage);
@@ -67,7 +68,10 @@ export class Windows {
     delegate(this.root, 'contextmenu', '.titlebar', (bar, e) => {
       if (e.target.closest('input')) return;
       e.preventDefault();
-      this.actions(this.items.get(bar.parentNode.id), { x: e.clientX, y: e.clientY });
+      const w = this.items.get(bar.parentNode.id),
+        max = e.target.closest('[data-do=max]');
+      if (max) return layouts(this, w, max);
+      this.actions(w, { x: e.clientX, y: e.clientY });
     });
     delegate(this.root, 'click', '.traffic button,.titlebar>[data-do=options]', (b) => {
       const w = this.items.get(b.closest('.window').id);
@@ -99,7 +103,7 @@ export class Windows {
     const rect = this.narrow
       ? tile('max', this.view)
       : w.mode
-        ? tile(w.mode, this.view)
+        ? bounds(tile(w.mode, this.view), this.view, { w: smallest.w, h: 1 })
         : bounds(w.rect, this.view, w.min);
     w.screen = rect;
     w.node.classList.toggle('tiled', !!w.mode || this.narrow);
@@ -349,10 +353,30 @@ export class Windows {
       this.overview();
       return;
     }
-    this.activate(w, true);
+    const { view } = this;
+    if (mode !== 'center' && !fits(mode, view))
+      return showNotice('Für diese Aufteilung ist die Fläche zu klein.');
+    // A cursor inside the window stays where it is.
+    this.activate(w, !w.node.contains(document.activeElement));
     const from = w.node.getBoundingClientRect();
-    w.mode = !keep && w.mode === mode ? '' : mode;
+    if (mode === 'center') {
+      const { w: width, h: height } = bounds(w.rect, view, w.min);
+      w.rect = bounds(
+        { x: (view.w - width) / 2, y: (view.h - height) / 2, w: width, h: height },
+        view,
+        w.min,
+      );
+      w.mode = '';
+    } else w.mode = !keep && w.mode === mode ? '' : mode;
     this.render(w);
+    // A narrow window may show another copy of the field that was in use, as the library does.
+    const used = document.activeElement;
+    if (w.node.contains(used) && !used.getClientRects().length) {
+      const twin = $$('input', w.node).find(
+        (f) => f.ariaLabel === used.ariaLabel && f.getClientRects().length,
+      );
+      (twin || w.node).focus({ preventScroll: true });
+    }
     this.changed();
     if (!this.os.motionOff() && w.node.animate) {
       const to = w.node.getBoundingClientRect();
@@ -376,14 +400,16 @@ export class Windows {
       showNotice('Öffne zuerst ein Programm.');
       return;
     }
-    const modes =
-      list.length > 2 && this.view.h >= 480
-        ? ['left-top', 'right-top', 'left-bottom', 'right-bottom']
-        : ['left', 'right'];
-    if (list.length === 1) modes[0] = 'max';
+    const { view } = this,
+      tall = upright(view),
+      all = (...keys) => keys.every((k) => fits(k, view)) && keys;
+    const places = (list.length === 1 && ['max']) ||
+      (list.length === 2 && tall && all('top', 'bottom')) ||
+      (list.length === 3 && (tall || view.w >= 1212) && all('third-1', 'third-2', 'third-3')) ||
+      (list.length > 2 && all('left-top', 'right-top', 'left-bottom', 'right-bottom')) || ['left', 'right'];
     for (let i = list.length - 1; i >= 0; i--) {
-      if (i >= modes.length) this.minimize(list[i], true);
-      else this.place(list[i], modes[i], true);
+      if (i >= places.length) this.minimize(list[i], true);
+      else this.place(list[i], places[i], true);
     }
   }
   actions(w, anchor) {
@@ -397,8 +423,7 @@ export class Windows {
           ? [
               mode('', 'Freies Fenster', 'panels-top-left'),
               mode('max', 'Maximieren', 'maximize'),
-              mode('left', 'Linke Hälfte', 'panel-left'),
-              mode('right', 'Rechte Hälfte', 'panel-right'),
+              ['Anordnen …', 'layout-grid', () => layouts(this, w, anchor)],
             ]
           : []),
         ['Fensterübersicht', 'layout-dashboard', () => this.overview(), '⌥ ↑'],
@@ -407,6 +432,9 @@ export class Windows {
           (s, i) =>
             i !== w.space && ['Nach „' + s + '“ bewegen', 'arrow-right-square', () => this.send(w, i)],
         ),
+        ...this.os.monitors
+          .list()
+          .map((m) => ['Auf Monitor ' + m.n + ' bewegen', 'monitor-up', () => this.os.monitors.move(w, m.n)]),
         null,
         ...this.os.appChoices(app, w),
         null,
@@ -416,6 +444,17 @@ export class Windows {
       'right',
       true,
     );
+  }
+  showHint(r, above = false) {
+    this.hint.hidden = !r;
+    this.hint.classList.toggle('above', above);
+    if (r)
+      Object.assign(this.hint.style, {
+        left: r.x + 'px',
+        top: r.y + 'px',
+        width: r.w + 'px',
+        height: r.h + 'px',
+      });
   }
   drag(w, grip, e) {
     if (this.narrow || w.minimized) return;
@@ -428,29 +467,24 @@ export class Windows {
       target = '',
       raf = 0,
       px = ox,
-      py = oy;
+      py = oy,
+      screen = null,
+      beyond = 0;
     const startRect = w.rect,
       startMode = w.mode,
       stage = this.stage.getBoundingClientRect(),
-      hint = $('#snap');
+      { monitors } = this.os;
     const paint = () => {
       raf = 0;
       if (handle === 'move') {
         w.rect = bounds({ ...base, x: base.x + px - ox, y: base.y + py - oy }, this.view, w.min);
-        const area = targetFor(px - stage.left, py - stage.top, this.view);
-        if (area !== target) {
-          target = area;
-          hint.hidden = !target;
-          if (area) {
-            const r = tile(area, this.view);
-            Object.assign(hint.style, {
-              left: r.x + 'px',
-              top: r.y + 'px',
-              width: r.w + 'px',
-              height: r.h + 'px',
-            });
-          }
-        }
+        const outside = px < 0 || py < 0 || px >= innerWidth || py >= innerHeight,
+          over = outside ? monitors.under(screen.x, screen.y) : 0;
+        if (over || beyond) monitors.hover(over, screen);
+        beyond = over;
+        const area = beyond ? '' : targetFor(px - stage.left, py - stage.top, this.view);
+        if (area !== target) this.showHint(area && tile(area, this.view));
+        target = area;
       } else w.rect = resize(base, handle, px - ox, py - oy, this.view, w.min);
       this.render(w);
     };
@@ -464,13 +498,16 @@ export class Windows {
         if (ev.pointerId !== e.pointerId) return;
         px = ev.clientX;
         py = ev.clientY;
+        screen = { x: ev.screenX, y: ev.screenY, w: w.rect.w, h: w.rect.h };
         if (!started) {
           if (Math.hypot(px - ox, py - oy) < 3) return;
           started = true;
+          if (handle === 'move') monitors.ask();
           w.effect?.cancel();
           document.body.classList.add('dragging');
           if (w.mode) {
-            base = { ...w.rect, x: ox - stage.left - (w.rect.w * (ox - stage.left - base.x)) / base.w, y: 0 };
+            const x = ox - stage.left - (w.rect.w * (ox - stage.left - base.x)) / base.w;
+            base = { ...w.rect, x, y: base.y };
             w.mode = '';
           }
         }
@@ -484,17 +521,21 @@ export class Windows {
       document.body.classList.remove('dragging');
       if (raf) cancelAnimationFrame(raf);
       if (started) {
-        if (ev.type === 'pointercancel') {
+        if (ev.type !== 'pointercancel') paint();
+        const goal = beyond;
+        if (goal) monitors.hover(0);
+        if (goal || ev.type === 'pointercancel') {
           w.rect = startRect;
           w.mode = startMode;
         } else {
-          paint();
           w.mode = target;
+          if (target) w.rect = startRect;
         }
         this.render(w);
         this.changed();
+        if (goal && ev.type !== 'pointercancel') safe(() => monitors.move(w, goal, screen));
       }
-      hint.hidden = true;
+      this.showHint(null);
     };
     for (const evt of ['pointerup', 'pointercancel', 'lostpointercapture']) on(grip, evt, end, s);
   }
@@ -592,23 +633,50 @@ export class Windows {
     }
     this.front?.node.focus({ preventScroll: true });
   }
+  entry(w) {
+    return {
+      app: w.app.id,
+      space: w.space,
+      rect: w.rect,
+      mode: w.mode,
+      minimized: w.minimized,
+      path: w.path || undefined,
+      section: w.section || undefined,
+      online: !!w.online,
+      data: w.keep?.(),
+    };
+  }
   snapshot() {
     return {
       space: this.space,
       windows: this.stack(null)
         .reverse()
         .filter((w) => w.app.id !== 'viewer')
-        .map((w) => ({
-          app: w.app.id,
-          space: w.space,
-          rect: w.rect,
-          mode: w.mode,
-          minimized: w.minimized,
-          path: w.path || undefined,
-          section: w.section || undefined,
-          online: !!w.online,
-        })),
+        .map((w) => this.entry(w)),
     };
+  }
+  // Saved sessions and windows arriving from another tab pass the same checks.
+  accepts(entry) {
+    const app = this.os.apps.get(entry?.app);
+    return (
+      (app ? !app.features.includes('tab') : entry?.app === 'viewer' && !!entry.path) &&
+      !(entry.path && !this.os.fs.get(entry.path)) &&
+      [0, 1, 2].includes(entry.space) &&
+      modes.includes(entry.mode) &&
+      !!entry.rect &&
+      ['x', 'y', 'w', 'h'].every((k) => Number.isFinite(entry.rect[k]))
+    );
+  }
+  adopt(entry) {
+    if (!this.accepts(entry)) return;
+    const { app, path, section, rect, mode, space, data } = entry;
+    if (app === 'viewer') return this.os.openFile(path, { preview: true, new: true, rect, mode, space });
+    // One library per monitor is enough. A document that is already open here comes to the front.
+    const fresh = !path && app !== 'library';
+    return this.os.launch(app, {
+      ...{ new: fresh, path, section, rect, mode, space, data },
+      online: !!entry.online,
+    });
   }
   async restore(session = this.last) {
     if (!Array.isArray(session?.windows)) return;
@@ -623,19 +691,13 @@ export class Windows {
     const used = new Set();
     for (const entry of session.windows.slice(0, 48)) {
       const app = this.os.apps.get(entry?.app);
-      if (!app || app.features.includes('tab') || (entry.path && !this.os.fs.get(entry.path))) continue;
-      if (
-        ![0, 1, 2].includes(entry.space) ||
-        !modes.includes(entry.mode) ||
-        !entry.rect ||
-        !['x', 'y', 'w', 'h'].every((k) => Number.isFinite(entry.rect[k]))
-      )
-        continue;
+      if (!app || !this.accepts(entry)) continue;
       const existing = this.stack(null).find(
         (w) =>
           !used.has(w) &&
           w.app === app &&
           (!entry.path || w.path === entry.path) &&
+          (!entry.data?.tabs || String(w.keep?.()?.tabs) === String(entry.data.tabs)) &&
           !!w.online === !!entry.online,
       );
       const w =
@@ -648,6 +710,7 @@ export class Windows {
           online: !!entry.online,
           space: entry.space,
           minimized: entry.minimized,
+          data: entry.data,
         });
       if (!w?.node) continue;
       used.add(w);
@@ -663,7 +726,8 @@ export class Windows {
     this.switchTo([0, 1, 2].includes(session.space) ? session.space : 0);
   }
   save() {
-    if (this.os.ready) jsonPut('session', this.snapshot());
+    // An Aurora shown inside a web page must not replace the session of the real one.
+    if (this.os.ready && window.top === window) jsonPut(this.os.monitors.slot('session'), this.snapshot());
   }
   changed() {
     this.save();

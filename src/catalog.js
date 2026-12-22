@@ -61,11 +61,11 @@ const core = [
   ],
   [
     'browser',
-    'Webfenster',
+    'Browser',
     'system',
     'compass',
     'sky',
-    'Eine Webadresse in einer eingeschränkten Ansicht öffnen.',
+    'Im Web surfen und suchen, mit Tabs, Favoriten und Verlauf.',
   ],
   [
     'install',
@@ -110,12 +110,29 @@ const projects = [
     'Termine koordinieren, Räume buchen und über freie Zeiten abstimmen. Kalender, ICS',
   ],
   [
+    'aufgabenlotse',
+    'Aufgabenlotse',
+    'plan',
+    'list-todo',
+    'teal',
+    'Aufgaben mit Terminen und Wiederholungen planen und Projekte als Datei teilen.',
+    'mic',
+  ],
+  [
     'knowledge-vault',
     'WissensTresor',
     'office',
     'book-open-text',
     'violet',
     'Notizen, Markdown und Quellen über einen Wissensgraphen verbinden.',
+  ],
+  [
+    'lesesteg',
+    'Lesesteg',
+    'office',
+    'library-big',
+    'sand',
+    'Artikel, PDF und EPUB lesen, Stellen markieren und Notizen exportieren.',
   ],
   [
     'document-slide-studio',
@@ -142,6 +159,23 @@ const projects = [
     'Angebote, E-Rechnungen und ZUGFeRD-PDFs erstellen. Einnahmen und Ausgaben erfassen.',
   ],
   [
+    'briefblick',
+    'Briefblick',
+    'office',
+    'mail-open',
+    'sky',
+    'E-Mails aus mehreren Postfächern importieren, neue Absender freigeben und antworten.',
+  ],
+  [
+    'fahrtspur',
+    'Fahrtspur',
+    'office',
+    'route',
+    'orange',
+    'Fahrtenbuch mit GPX-Import, GPS-Aufzeichnung und Kilometerberichten führen.',
+    'geo',
+  ],
+  [
     'audio-screen-studio',
     'AufnahmeStudio',
     'studio',
@@ -158,6 +192,24 @@ const projects = [
     'leaf',
     'Videokonferenzen planen, einladen und den Bildschirm teilen.',
     'mic cam display',
+  ],
+  [
+    'teamhafen',
+    'Teamhafen',
+    'team',
+    'messages-square',
+    'cobalt',
+    'Im Team chatten, Dateien austauschen und Videogespräche führen.',
+    'mic cam display',
+  ],
+  [
+    'fernfenster',
+    'Fernfenster',
+    'team',
+    'screen-share',
+    'teal',
+    'Fernhilfe zu zweit. Bildschirm zeigen, markieren und gemeinsam Notizen führen.',
+    'mic display',
   ],
   [
     'CollaborationDraw',
@@ -201,6 +253,14 @@ const projects = [
     'Arbeitszeiten buchen, Stundenzettel erstellen und Budgets verfolgen.',
   ],
   [
+    'zeitbilanz',
+    'Zeitbilanz',
+    'plan',
+    'hourglass',
+    'mint',
+    'Arbeitszeit per Stoppuhr erfassen und nach Kunde, Projekt und Team auswerten.',
+  ],
+  [
     'crm-pipeline-desk',
     'VertriebsDesk',
     'office',
@@ -215,6 +275,14 @@ const projects = [
     'send',
     'coral',
     'Social-Media-Beiträge entwerfen, freigeben und einplanen.',
+  ],
+  [
+    'redaktionstakt',
+    'Redaktionstakt',
+    'plan',
+    'megaphone',
+    'violet',
+    'Ideen sammeln, Beiträge für mehrere Kanäle prüfen, freigeben und auswerten.',
   ],
   [
     'form-survey-builder',
@@ -248,6 +316,15 @@ const projects = [
     'text-cursor-input',
     'graphite',
     'Teleprompter für eigene Skripte. Für Bild-in-Bild im Tab starten.',
+    'mic',
+  ],
+  [
+    'sprechfaden',
+    'Sprechfaden',
+    'studio',
+    'audio-waveform',
+    'emerald',
+    'Diktate und Gespräche aufnehmen, verschriftlichen und als Protokoll festhalten.',
     'mic',
   ],
   [
@@ -403,6 +480,38 @@ const projects = [
     'cam',
   ],
   ['LineShoot', 'Hellwave', 'play', 'crosshair', 'midnight', 'In der 3D-Arena solo oder im Duell spielen.'],
+  [
+    'gezeitenhain',
+    'Gezeitenhain',
+    'play',
+    'waves-horizontal',
+    'aqua',
+    'Als Gottheit Land formen und zwei Dörfer durch Ebbe und Flut führen.',
+  ],
+  [
+    'funkenchor',
+    'Funkenchor',
+    'play',
+    'eighth-notes',
+    'honey',
+    'Melodien im Nachtwald merken und nachspielen, allein oder als Staffel.',
+  ],
+  [
+    'klippenvier',
+    'Klippenvier',
+    'play',
+    'mountain',
+    'cobalt',
+    'Vier Siegel verbinden, gegen den Computer, zu zweit oder im Browserduell.',
+  ],
+  [
+    'prismenspur',
+    'Prismenspur',
+    'play',
+    'gem',
+    'iris',
+    'Mit Farben und Formen in zehn Versuchen die verborgene Folge finden.',
+  ],
 ];
 
 // Documentation, demos and project sites stay separate from runnable tools.
@@ -427,6 +536,7 @@ const pages = [
   ['LoopCreatorSkill', 'Loop Engineering'],
   ['MissionForge', 'MissionForge'],
   ['mobileconfig-builder', 'Mobileconfig Builder'],
+  ['MarkZimmermann', 'Impressum'],
   ['MyAssistant', 'Lumi'],
   ['nexus-framework', 'Nexus Framework'],
   ['NightShift', 'NightShift'],
@@ -446,10 +556,49 @@ const pages = [
   ['specforge-ai-skill', 'SpecForge'],
   ['SW_Factory', 'Herdr Factory'],
   ['taskpulse', 'TaskPulse'],
+  ['ThinkDifferentThinkAI', 'Think Different! Think AI!', 'https://thinkdifferentai.de'],
   ['win2race', 'Win-to-Race'],
   ['Work-Transformation-Suite', 'Work Transformation'],
   ['WorkMCP', 'WorkMCP'],
   ['Zettelkasten-2Brain-', 'Zettelkasten'],
+];
+
+// Repositories without a page of their own open on GitHub. Forks and empty ones are left out on purpose.
+const repos = [
+  ['AIMicro', 'AIMicro', 'iPhone als Fernbedienung für Codex-Chats und Claude-Code-Terminals auf dem Mac.'],
+  [
+    'AnyMCP',
+    'MCPAnything',
+    'Selbst betriebenes Gateway, das REST, SOAP, GraphQL und SQL als MCP-Werkzeuge anbietet.',
+  ],
+  [
+    'AnyWiFiiOS',
+    'CaptiveAI',
+    'iPhone- und iPad-App, die Anmeldungen in öffentlichen WLANs lernt und wiederholt.',
+  ],
+  ['ChessMD', 'Skriptum', 'Markdown-Schreibplatz für iPhone und iPad, in Entwicklung.'],
+  ['Claude.MD', 'Claude.MD', 'Persönliche Arbeitsregeln für Claude Code und andere Coding-Agenten.'],
+  ['CollabMD', 'CollabMD', 'Gemeinsame Kanäle und Threads für Agenten als Markdown in einem Git-Repository.'],
+  ['ErnaAI', 'ERNA-AI', 'Terminal-Anwendung für Mandantenakten, Notizen und Fristen einer Steuerkanzlei.'],
+  ['Git2Prompt', 'Git2Prompt', 'Skill, der aus einem Repository einen passenden Coding-Prompt ableitet.'],
+  ['Git2Skill', 'Git2Skill', 'Konzept, um aus Git-Repositories wiederverwendbare Skills abzuleiten.'],
+  ['hypercardAI-', 'HyperCard AI', 'Aus einem Satz oder einer Skizze lokal eine SwiftUI-App erzeugen.'],
+  [
+    'kimi-k3-in-c-macos',
+    'Kimi K3 in C für macOS',
+    'Patch, Installer und Prüfsuite für den Betrieb auf Apple Silicon.',
+  ],
+  [
+    'myMarkDown',
+    'myMarkDown',
+    'Markdown-Arbeitsplatz für den Desktop mit Git-Zweigen und Änderungsvergleich.',
+  ],
+  ['NanoSkills', 'NanoSkills', 'Prompt-Begleiter für Bilder mit 17 Kategorien und Ergebnisprüfung.'],
+  [
+    'Podcast-_Studio',
+    'PodStudio',
+    'Podcast-Studio für Apple-Geräte mit lokalen Mehrspuraufnahmen und MP3-Export.',
+  ],
 ];
 
 export const commands = {
@@ -474,15 +623,15 @@ function record([id, name, group, icon, tint, description, features = '', path =
     description,
     kind,
     features: features.split(' ').filter(Boolean),
-    url: online ? site + path + '/' : null,
-    repo: online ? github + path.split('/')[0] : null,
+    url: online ? new URL(path + '/', site).href : null,
+    repo: online ? github + (path.includes('://') ? id : path.split('/')[0]) : null,
   };
 }
 export function catalog(edition) {
   const items = [
     ...core.map((r) => record(r, 'builtin')),
     ...projects.map((r) => record(r, 'web')),
-    ...pages.map(([id, name]) =>
+    ...pages.map(([id, name, address]) =>
       record(
         [
           id,
@@ -491,10 +640,17 @@ export function catalog(edition) {
           'newspaper',
           'silver',
           'Projektseite mit Informationen und Links zu ' + name + '.',
+          '',
+          address,
         ],
         'page',
       ),
     ),
+    ...repos.map(([id, name, description]) => ({
+      ...record([id, name, 'repo', 'git-branch', 'graphite', description, 'tab'], 'repo'),
+      url: github + id,
+      repo: github + id,
+    })),
   ];
   for (const app of items) {
     const file = edition.paths?.[app.id];
@@ -521,6 +677,8 @@ export function catalog(edition) {
   for (const custom of edition.apps || []) items.push({ ...record(custom.info, 'local'), ...custom.options });
   return new Map(items.map((item) => [item.id, item]));
 }
+// These always sit at the start of the dock.
+export const docked = ['files', 'library', 'browser'];
 export const initialPins = [
   'knowledge-vault',
   'calendar-booking-planner',

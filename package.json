@@ -1,6 +1,6 @@
 {
   "name": "aurora-desktop",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "type": "module",
   "private": true,
   "description": "Browser-Schreibtisch mit Fensterverwaltung, lokalem Speicher und HTML-Programmen",
@@ -13,8 +13,9 @@
     "test": "node --test tests/*.test.mjs && node tests/server.mjs",
     "test:browser": "node tests/browser.mjs",
     "test:apps": "node tests/catalog.mjs",
-    "test:ui": "node tests/browser.mjs && node tests/controls.mjs && node tests/storage.mjs && node tests/notification.mjs && node tests/programs.mjs && node tests/layout.mjs && node tests/touch.mjs && node tests/accessibility.mjs && node tests/resilience.mjs",
+    "test:ui": "node tests/browser.mjs && node tests/controls.mjs && node tests/storage.mjs && node tests/notification.mjs && node tests/programs.mjs && node tests/layout.mjs && node tests/snapping.mjs && node tests/monitors.mjs && node tests/web.mjs && node tests/touch.mjs && node tests/accessibility.mjs && node tests/resilience.mjs",
     "test:pages": "node tests/catalog.mjs --pages",
+    "test:repos": "node tests/repos.mjs",
     "test:integration": "node tests/integration.mjs && node tests/handoff.mjs && node tests/workspace.mjs",
     "test:webmcp": "node tests/webmcp.mjs",
     "catalog": "node scripts/catalog.mjs"

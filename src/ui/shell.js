@@ -1,8 +1,9 @@
 import { $, $$, el, esc, on, delegate, jsonPut, formatDate, choose, match, clamp } from '../core/base.js';
-import { github } from '../catalog.js';
+import { github, docked } from '../catalog.js';
 import { TRASH, HOME, DESK, leaf, isUnder, checkName } from '../core/volume.js';
 import { appIcon, icon, btn, link, folderArt, trashIcon } from './icons.js';
 import { menu, showDialog, popup, hidePopup, popupOpen, showNotice, ask, safe } from './panels.js';
+import { layouts, layoutKeys, monitorPanel } from './layouts.js';
 import { findMatches } from '../apps/library.js';
 import { calculate, formatNumber } from '../apps/calculator.js';
 import { photo } from 'aurora:assets';
@@ -23,6 +24,7 @@ export function initShell(os) {
     </nav>
     <nav class="system-right" aria-label="Status und Steuerung">
     ${link(github + 'aurora-desktop', 'Aurora Desktop auf GitHub', 'github', false)}
+    <button type="button" data-do="monitors" hidden></button>
     ${btn('spaces', 'panels-top-left', 'Fensterübersicht')}
     ${btn('network', 'wifi', 'Verbindungsstatus')}
     ${btn('spot', 'search', 'Suche (Alt + K)')}
@@ -51,7 +53,7 @@ export function initShell(os) {
       return;
     }
     const snapshot = wm.snapshot();
-    if (!jsonPut('layout', snapshot)) {
+    if (!jsonPut(os.monitors.slot('layout'), snapshot)) {
       showNotice('Der Arbeitsstand konnte nicht gesichert werden.');
       return;
     }
@@ -137,6 +139,7 @@ export function initShell(os) {
       '⌥ D',
     ],
     ['Fenster anordnen', 'columns-2', () => wm.arrange()],
+    ['Monitore …', 'monitor', () => monitorPanel(os, $('[data-do=view]', bar))],
     null,
     ['Größere Schrift', 'type', () => os.configure({ large: !os.prefs.large }), '', os.prefs.large],
     ['Hintergrund …', 'image', settings],
@@ -160,6 +163,7 @@ export function initShell(os) {
     ...spaceList(),
     null,
     ['Projektseiten', 'globe', () => os.launch('library', { section: 'page' })],
+    ['Repositories', 'git-branch', () => os.launch('library', { section: 'repo' })],
   ]);
   titleMenu('window', () => {
     const w = topItem();
@@ -167,6 +171,8 @@ export function initShell(os) {
       ['Minimieren', 'minus', w && (() => wm.minimize(w)), '⌥ M'],
       ['Fenster wechseln', 'panels-top-left', () => wm.cycle(), '⌥ J'],
       ['Nebeneinander', 'columns-2', () => wm.arrange()],
+      ['Anordnen …', 'layout-grid', w && !wm.narrow && (() => layouts(wm, w, $('[data-do=window]', bar)))],
+      ['Auf nächsten Monitor', 'monitor-up', w && (() => os.monitors.next(w)), '⇧⌥ N'],
       ['Übersicht', 'layout-dashboard', () => wm.overview(), '⌥ ↑'],
       null,
       ['Anordnung sichern', 'save', saveState],
@@ -192,6 +198,7 @@ export function initShell(os) {
     ['Datenschutz', 'shield-check', () => os.launch('help', { section: 'privacy' })],
     ['Lizenzen', 'scale', () => os.launch('help', { section: 'licenses' })],
   ]);
+  act('monitors', (b) => monitorPanel(os, b));
   act('spaces', () => wm.overview());
   act('spot', () => spotlight(os));
   act('clock', (b) => calendar(b, os));
@@ -234,7 +241,18 @@ export function initShell(os) {
   on(window, 'offline', updateTime);
   os.updateTitle = () => {
     $('.front-name', bar).textContent = wm.front?.app.name || 'Aurora';
-    document.title = (wm.front?.title ? wm.front.title + ' – ' : '') + 'Aurora Desktop';
+    const { n } = os.monitors,
+      several = n > 1 || os.monitors.peers.size > 0,
+      screen = $('[data-do=monitors]', bar);
+    document.title =
+      (wm.front?.title ? wm.front.title + ' – ' : '') + 'Aurora Desktop' + (several ? ' · Monitor ' + n : '');
+    if (screen.dataset.n !== String(several && n)) {
+      screen.dataset.n = several && n;
+      screen.hidden = !several;
+      screen.title = 'Monitor ' + n + ' · Monitore verwalten';
+      screen.setAttribute('aria-label', screen.title);
+      screen.innerHTML = icon('monitor', 17) + n;
+    }
     const b = $('[data-do=spaces]', bar);
     b.title = os.prefs.spaces[wm.space] + ' · Fensterübersicht';
     b.setAttribute('aria-label', b.title);
@@ -332,15 +350,14 @@ export function initShell(os) {
     moveFrame;
   function paintDock() {
     const stack = wm.stack(null);
-    const fixed = ['files', 'library'];
-    const pins = os.prefs.pins.filter((k) => !fixed.includes(k));
+    const pins = os.prefs.pins.filter((k) => !docked.includes(k));
     const utilities = ['terminal', 'settings'].filter((k) => !pins.includes(k));
-    const known = [...fixed, ...pins, ...utilities];
+    const known = [...docked, ...pins, ...utilities];
     const other = [
       ...new Set(stack.map((w) => w.app.id).filter((k) => os.apps.has(k) && !known.includes(k))),
     ].reverse();
     const full = os.fs.list(TRASH).length > 0;
-    const visible = [...fixed, ...pins, '|', ...utilities, ...other, '|', 'trash'];
+    const visible = [...docked, ...pins, '|', ...utilities, ...other, '|', 'trash'];
     const entries = visible
       .map((id) => {
         if (id === '|') return '<span class="dock-sep"></span>';
@@ -467,8 +484,10 @@ export function initShell(os) {
       return;
     }
     const edit = e.target.closest?.('input,textarea,select,[contenteditable]');
-    // Option produces printable characters and dead keys in macOS text fields.
-    if (edit && e.altKey && (e.key.length === 1 || e.key === 'Dead')) return;
+    // Option produces printable characters and dead keys in macOS text fields. Together with Control it
+    // types nothing there, while on Windows the same pair is AltGr.
+    const free = e.ctrlKey && navigator.platform.startsWith('Mac');
+    if (edit && !free && e.altKey && (e.key.length === 1 || e.key === 'Dead')) return;
     const code = e.code;
     let run;
     if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
@@ -486,6 +505,11 @@ export function initShell(os) {
           Digit2: () => wm.switchTo(1),
           Digit3: () => wm.switchTo(2),
         }[code];
+    } else if (e.altKey && !e.metaKey && e.ctrlKey !== e.shiftKey) {
+      // Shift + Alt + arrow selects words in a text field, Ctrl + Alt + arrow does not.
+      if (edit && !free && !(e.ctrlKey && code.startsWith('Arrow'))) return;
+      if (code === 'KeyN') run = () => os.monitors.next(wm.front);
+      else if (Object.hasOwn(layoutKeys, code)) run = () => wm.place(wm.front, layoutKeys[code], true);
     } else if (!inApp && (e.metaKey || e.ctrlKey) && code === 'KeyK' && !edit) run = () => spotlight(os);
     if (run) {
       e.preventDefault();
@@ -526,7 +550,7 @@ function initDrops(os, desk, dock) {
     e.preventDefault();
     const id = dragged;
     clean();
-    if (['files', 'library'].includes(id)) return;
+    if (docked.includes(id)) return;
     const list = os.prefs.pins.filter((x) => x !== id);
     if (list.length >= 24) return showNotice('Es sind bereits 24 Favoriten im Dock.');
     const next = list.indexOf(e.target.closest('[data-key]')?.dataset.key);
@@ -567,9 +591,11 @@ export function spotlight(os) {
     ['Fenster anordnen', 'columns-2', () => wm.arrange()],
     ['Neues Dokument', 'file-plus', () => os.newText()],
     ['Schreibtisch zeigen', 'monitor', () => wm.reveal()],
-    ['Neue Webseite', 'globe', () => os.launch('browser')],
+    ['Im Web suchen', 'globe', () => os.launch('browser')],
     ['Browser testen', 'badge-check', () => os.launch('help', { section: 'test' })],
     ['WebMCP verwenden', 'waypoints', () => os.launch('help', { section: 'mcp' })],
+    ['Neuer Monitor', 'monitor-up', () => os.monitors.add()],
+    ['Hintergrund ändern', 'image', () => os.launch('settings', { section: 'look' })],
     ...os.prefs.spaces.map((s, i) => [s, 'panels-top-left', () => wm.switchTo(i)]),
   ];
   showDialog({
@@ -618,7 +644,7 @@ export function spotlight(os) {
               (a, b) =>
                 Number(b.name.toLowerCase().startsWith(q.toLowerCase())) -
                   Number(a.name.toLowerCase().startsWith(q.toLowerCase())) ||
-                Number(a.kind === 'page') - Number(b.kind === 'page'),
+                Number(['page', 'repo'].includes(a.kind)) - Number(['page', 'repo'].includes(b.kind)),
             )
           : [...recent].map((id) => os.apps.get(id)).filter(Boolean);
         rows.push(
@@ -684,12 +710,13 @@ function controlPanel(anchor, os, fullscreen, saveState) {
       ['save', 'save', 'Anordnung sichern'],
       ['show', 'monitor', 'Schreibtisch zeigen'],
       ['fullscreen', 'maximize', 'Vollbild'],
+      ['monitors', 'monitor', 'Monitore'],
       ['settings', 'settings', 'Einstellungen'],
+      ['test', 'badge-check', 'Browser testen'],
     ]
       .map(([k, s, t]) => btn(k, s, t, '', true))
       .join('')}</div>
-    <label class="range">Dock-Größe<input type="range" min="38" max="72" value="${os.prefs.dockScale}"></label>
-    <button class="button full" data-do="test">Browser testen</button>`,
+    <label class="range">Dock-Größe<input type="range" min="38" max="72" value="${os.prefs.dockScale}"></label>`,
     { label: 'Kontrollzentrum', align: 'right', toggle: true },
   );
   if (!p) return;
@@ -705,6 +732,7 @@ function controlPanel(anchor, os, fullscreen, saveState) {
         arrange: () => os.wm.arrange(),
         show: () => os.wm.reveal(),
         fullscreen,
+        monitors: () => monitorPanel(os, anchor),
         save: saveState,
         settings: () => os.launch('settings'),
         test: () => os.launch('help', { section: 'test' }),

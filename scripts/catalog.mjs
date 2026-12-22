@@ -36,7 +36,7 @@ for (const [group, [name]] of Object.entries(groups)) {
 list.push('## Integrierte Werkzeuge', '', '| Werkzeug | Einsatz |', '| --- | --- |');
 for (const a of apps.filter((a) => a.kind === 'builtin')) {
   const label = a.id === 'editor' ? a.name + ' (Alt + N)' : '[' + a.name + '](' + url + '#app=' + a.id + ')';
-  list.push('| ' + label + ' | ' + a.description + ' |');
+  list.push('| ' + label + ' | ' + a.description + (a.repo ? ' [Code](' + a.repo + ')' : '') + ' |');
 }
 list.push(
   '',
@@ -50,8 +50,29 @@ list.push(
 for (const a of apps.filter((a) => a.kind === 'page')) {
   list.push('- [' + a.name + '](' + a.url + ') · [Repository](' + a.repo + ')');
 }
+list.push(
+  '',
+  '## Repositories',
+  '',
+  'Diese Projekte haben keine eigene Webseite. In Aurora stehen sie unter [Programme → Repositories](' +
+    url +
+    '#app=library&section=repo) und öffnen auf GitHub.',
+  '',
+);
+for (const a of apps.filter((a) => a.kind === 'repo')) {
+  list.push('- [' + a.name + '](' + a.repo + ') · ' + a.description);
+}
 const count = (k) => apps.filter((a) => a.kind === k).length;
-if (list.filter((l) => l.startsWith('| [') && l.includes(' · [Code]')).length !== count('web'))
+if (apps.some((a) => a.repo && !list.some((l) => l.includes('](' + a.repo + ')'))))
   throw Error('Katalog unvollständig');
 await fs.writeFile(new URL('../docs/Katalog.md', import.meta.url), list.join('\n') + '\n');
-console.log(count('web'), 'Web-Apps,', count('builtin'), 'Werkzeuge,', count('page'), 'Projektseiten');
+console.log(
+  count('web'),
+  'Web-Apps,',
+  count('builtin'),
+  'Werkzeuge,',
+  count('page'),
+  'Projektseiten,',
+  count('repo'),
+  'Repositories',
+);

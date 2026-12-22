@@ -100,15 +100,14 @@ export function popup(anchor, html, options = {}) {
         hidePopup(true);
         return;
       }
-      if (type === 'menu' && ['Home', 'End', 'ArrowDown', 'ArrowUp'].includes(e.key)) {
+      const grid = $('.layouts', node),
+        step = { ArrowDown: 1, ArrowUp: -1, ...(grid && { ArrowRight: 1, ArrowLeft: -1 }) }[e.key];
+      if ((type === 'menu' || grid) && !e.altKey && (step || ['Home', 'End'].includes(e.key))) {
         e.preventDefault();
         e.stopPropagation();
         const items = choices(),
-          i = items.indexOf(e.target),
           n = items.length;
-        const next =
-          e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : (i + (e.key === 'ArrowDown' ? 1 : -1) + n) % n;
-        items[next]?.focus();
+        items[step ? (items.indexOf(e.target) + step + n) % n : e.key === 'Home' ? 0 : n - 1]?.focus();
       }
     },
     s,

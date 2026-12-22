@@ -209,6 +209,19 @@ export class Volume extends EventTarget {
     this.apps = new Map(apps.map((a) => [a.id, a]));
     this.version = version || 0;
   }
+  // Small settings beside the files. Without a value it reads, null deletes.
+  async meta(key, value) {
+    if (!this.db) return null;
+    const tx = this.db.transaction('meta', value === undefined ? 'readonly' : 'readwrite'),
+      store = tx.objectStore('meta');
+    if (value === undefined) return request(store.get(key));
+    if (value === null) store.delete(key);
+    else store.put(value, key);
+    return new Promise((resolve, reject) => {
+      tx.oncomplete = () => resolve();
+      tx.onabort = () => reject(tx.error || Error('Speichern abgebrochen.'));
+    });
+  }
   queue(work) {
     this.busy++;
     const next = this.tail.then(work).finally(() => {

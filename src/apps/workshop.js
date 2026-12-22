@@ -192,6 +192,8 @@ export function workshop(w, os, args) {
   delegate(w.body, 'click', 'button', action);
   select.onchange = () => update(select.value);
   on(fs, 'change', () => update(), w.signal);
-  w.reopen = (o) => update(o.localPage);
+  w.keep = () => appPath;
+  w.live = () => !!$('iframe', view) && 'Die Vorschau endet mit allem, was du darin eingegeben hast.';
+  w.reopen = (o) => update(o.localPage || o.data);
   w.reopen(args);
 }

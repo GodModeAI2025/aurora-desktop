@@ -3,7 +3,7 @@ import { $, $$, esc, delegate, choose, download } from '../core/base.js';
 import { safe } from '../ui/panels.js';
 import { btn } from '../ui/icons.js';
 
-export function diffEditor(w) {
+export function diffEditor(w, os, args) {
   w.body.classList.add('diff-editor');
   w.body.innerHTML = `<div class="diff-inputs">${['Original', 'Überarbeitung']
     .map(
@@ -104,4 +104,10 @@ export function diffEditor(w) {
       'Schließen',
       true,
     );
+  w.carry = () => fields.map((f) => f.value);
+  if (Array.isArray(args.data) && args.data.some(Boolean)) {
+    fields.forEach((f, i) => (f.value = String(args.data[i] ?? '')));
+    w.dirty = true;
+    compare();
+  }
 }
