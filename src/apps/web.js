@@ -1,5 +1,5 @@
 import { deliver } from './handoff.js';
-import { $, el, esc, parseURL, on, delegate } from '../core/base.js';
+import { $, el, esc, on, delegate } from '../core/base.js';
 import { btn, icon, link } from '../ui/icons.js';
 import { hidePopup, showError, confirmAction, showNotice } from '../ui/panels.js';
 
@@ -54,7 +54,7 @@ export function webApp(w, os, args) {
     frame = el('iframe');
     frame.title = app.name;
     frame.referrerPolicy = 'no-referrer';
-    const cap = { microphone: 'mic', camera: 'cam', 'display-capture': 'display' };
+    const cap = { microphone: 'mic', camera: 'cam', 'display-capture': 'display', geolocation: 'geo' };
     frame.allow = [
       'fullscreen',
       'clipboard-write',
@@ -116,7 +116,7 @@ export function webApp(w, os, args) {
   });
   w.beforeClose = async () =>
     !loaded ||
-    !app.features.some((f) => ['mic', 'cam', 'display'].includes(f)) ||
+    !app.features.some((f) => ['mic', 'cam', 'display', 'geo'].includes(f)) ||
     (await confirmAction(
       '„' + app.name + '“ schließen?',
       'Beende laufende Übertragungen und sichere Aufnahmen vor dem Schließen. Beim Minimieren bleibt die App geöffnet.',
@@ -124,57 +124,4 @@ export function webApp(w, os, args) {
     ));
   on(w.signal, 'abort', cleanup);
   start();
-}
-export function webWindow(w, os, args) {
-  const urls = [];
-  let index = -1;
-  w.body.classList.add('web-surface');
-  w.tools.innerHTML = `${btn('back', 'chevron-left', 'Zurück', 'disabled')}${btn('next', 'chevron-right', 'Vorwärts', 'disabled')}<form class="web-address"><input aria-label="Webadresse" name="url" required inputmode="url" autocomplete="off" placeholder="Webadresse eingeben"><button type="submit" class="tool" title="Adresse öffnen" aria-label="Adresse öffnen">${icon('arrow-right')}</button></form>${btn('ext', 'external-link', 'Im eigenen Tab öffnen', 'disabled')}`;
-  const field = $('input', w.tools);
-  w.body.innerHTML = `<div class="empty">${icon('compass', 44)}<strong>Eine Webseite ansehen</strong><p>Gib oben eine Webadresse ein. Manche Webseiten erlauben nur die Anzeige in einem eigenen Tab. Über den Pfeil rechts oben kannst du die Adresse direkt öffnen.</p></div>`;
-  function show(n) {
-    index = n;
-    field.value = urls[n];
-    const u = new URL(urls[n]);
-    const frame = el('iframe');
-    frame.title = u.hostname;
-    frame.setAttribute('sandbox', 'allow-scripts allow-forms');
-    frame.referrerPolicy = 'no-referrer';
-    frame.allow = "camera 'none'; microphone 'none'; display-capture 'none'; geolocation 'none'";
-    frame.src = u.href;
-    const hint = el(
-      'div',
-      'web-hint',
-      '<span>Seite bleibt leer?</span>' +
-        link(u.href, 'Im Tab öffnen') +
-        btn('close-hint', 'x', 'Hinweis schließen'),
-    );
-    $('button', hint).onclick = () => hint.remove();
-    w.body.replaceChildren(frame, hint);
-    w.rename(u.hostname);
-    $('[data-do=back]', w.tools).disabled = !index;
-    $('[data-do=next]', w.tools).disabled = index === urls.length - 1;
-    $('[data-do=ext]', w.tools).disabled = false;
-  }
-  function visit(raw) {
-    try {
-      const url = parseURL(raw, location.protocol === 'https:');
-      urls.splice(index + 1);
-      urls.push(url);
-      show(urls.length - 1);
-    } catch (error) {
-      showNotice(error.message);
-    }
-  }
-  $('form', w.tools).onsubmit = (e) => {
-    e.preventDefault();
-    visit(field.value);
-  };
-  delegate(w.tools, 'click', '[data-do]', (b) => {
-    if (b.dataset.do === 'back') show(index - 1);
-    if (b.dataset.do === 'next') show(index + 1);
-    if (b.dataset.do === 'ext') window.open(urls[index], '_blank', 'noopener,noreferrer');
-  });
-  if (args.url) visit(args.url);
-  else if (!args.restoring) field.focus();
 }

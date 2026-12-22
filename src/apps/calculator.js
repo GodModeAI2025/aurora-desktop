@@ -162,7 +162,9 @@ export function calculator(w, os, args) {
       }
     }
   });
+  w.keep = () => field.value;
   w.reopen = (o) => {
+    if (typeof o.data === 'string') field.value = o.data.slice(0, 256);
     if (o.expr) {
       field.value = o.expr;
       run();

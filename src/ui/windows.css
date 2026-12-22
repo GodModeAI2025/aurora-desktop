@@ -676,6 +676,124 @@ body.dragging object {
   padding-right: 2px;
   height: max(31px, var(--hit));
 }
+.web-browser {
+  display: flex;
+  flex-direction: column;
+}
+.web-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 5px 8px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  background: var(--soft);
+  border-bottom: 1px solid var(--line2);
+}
+.web-tabs[hidden] {
+  display: none;
+}
+.web-tabs > span {
+  display: flex;
+  align-items: center;
+  flex: 0 1 200px;
+  min-width: 118px;
+  border-radius: 8px;
+}
+.web-tabs > span.on {
+  background: var(--paper);
+  box-shadow: 0 0 0 1px var(--line2);
+}
+.web-tabs [data-tab] {
+  flex: 1;
+  min-width: 0;
+  min-height: max(28px, var(--hit));
+  padding: 0 4px 0 10px;
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--secondary);
+}
+.web-tabs [aria-pressed='true'] {
+  color: var(--text);
+  font-weight: 560;
+}
+.web-panes {
+  flex: 1;
+  min-height: 0;
+}
+.web-pane {
+  position: relative;
+}
+.web-pane[hidden] {
+  display: none;
+}
+.web-start {
+  height: 100%;
+  overflow: auto;
+  padding: 22px clamp(16px, 6cqw, 60px);
+  background: var(--paper);
+}
+.web-start h2 {
+  margin: 0 0 12px;
+  font-size: 1.15rem;
+}
+.web-sites {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(108px, 1fr));
+  gap: 10px;
+  margin-bottom: 26px;
+}
+.web-sites button {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 12px 6px;
+  border-radius: 12px;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.web-sites button:hover,
+.web-recent button:hover {
+  background: var(--hover);
+}
+.web-sites b {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 12px;
+  color: white;
+  background: var(--solid);
+  font-size: 1.35rem;
+}
+.web-recent {
+  margin-bottom: 26px;
+}
+.web-recent button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  min-height: max(34px, var(--hit));
+  padding: 3px 8px;
+  border-radius: 8px;
+  text-align: left;
+}
+.web-recent b,
+.web-recent span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.web-recent b {
+  flex: none;
+  max-width: 45%;
+}
+.web-recent span {
+  min-width: 0;
+  color: var(--secondary);
+}
 .loading,
 .web-hint {
   position: absolute;
@@ -865,6 +983,19 @@ body.dragging object {
     font-size: 1rem;
   }
 }
+@container app (max-width:600px) {
+  [data-app='browser'] .titlebar {
+    height: calc(var(--title) + var(--hit) + 10px);
+    padding-bottom: calc(var(--hit) + 10px);
+  }
+  [data-app='browser'] .window-tools {
+    justify-content: flex-end;
+  }
+  [data-app='browser'] .web-address {
+    position: absolute;
+    inset: auto 10px 7px;
+  }
+}
 @container app (max-width:490px) {
   .file-row,
   .file-head {
@@ -906,16 +1037,10 @@ body.dragging object {
   .tiles .app-open .appicon {
     --s: min(22cqw, var(--icon-size));
   }
-  [data-app='browser'] .titlebar {
-    height: calc(var(--title) + var(--hit) + 10px);
-    padding-bottom: calc(var(--hit) + 10px);
-  }
-  [data-app='browser'] .window-tools {
-    justify-content: flex-end;
-  }
-  [data-app='browser'] .web-address {
-    position: absolute;
-    inset: auto 10px 7px;
+  [data-app='browser']
+    .window-tools
+    > :is([data-do='next'], [data-do='reload'], [data-do='star'], [data-do='apart']) {
+    display: none;
   }
 }
 @container app (max-width:370px) {

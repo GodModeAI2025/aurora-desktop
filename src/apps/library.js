@@ -1,5 +1,5 @@
 import { $, $$, esc, match, collate, on, delegate, plural } from '../core/base.js';
-import { groups } from '../catalog.js';
+import { groups, docked } from '../catalog.js';
 import { appIcon, icon, btn, link } from '../ui/icons.js';
 import { menu, showDialog, safe } from '../ui/panels.js';
 
@@ -38,21 +38,23 @@ export function programDetails(os, app) {
   const label = os.kindName(app);
   const external = app.features.includes('tab');
   const more =
-    app.kind === 'installed' || app.kind === 'sample'
-      ? 'Öffnet in einem abgeschirmten App-Fenster. Nur einzeln ausgewählte Dateien sind über die Dateiauswahl erreichbar.'
-      : external
-        ? 'Die Anwendung erlaubt ausschließlich den Start in einem eigenen Tab.'
-        : app.local
-          ? 'Diese Ausgabe startet eine lokale Kopie. Bestehende Daten der Webseite können in einem anderen Browserspeicher liegen.'
-          : app.url
-            ? 'Lädt die veröffentlichte Projektseite beim Start. Für die eigenen Daten, Gerätefreigaben und Exporte ist diese Anwendung zuständig.'
-            : 'Arbeitet mit dem lokalen Speicher von Aurora.';
+    app.kind === 'repo'
+      ? 'Dieses Projekt hat keine eigene Webseite. Es öffnet auf GitHub.'
+      : app.kind === 'installed' || app.kind === 'sample'
+        ? 'Öffnet in einem abgeschirmten App-Fenster. Nur einzeln ausgewählte Dateien sind über die Dateiauswahl erreichbar.'
+        : external
+          ? 'Die Anwendung erlaubt ausschließlich den Start in einem eigenen Tab.'
+          : app.local
+            ? 'Diese Ausgabe startet eine lokale Kopie. Bestehende Daten der Webseite können in einem anderen Browserspeicher liegen.'
+            : app.url
+              ? 'Lädt die veröffentlichte Projektseite beim Start. Für die eigenen Daten, Gerätefreigaben und Exporte ist diese Anwendung zuständig.'
+              : 'Arbeitet mit dem lokalen Speicher von Aurora.';
   return showDialog({
     title: 'Programminformationen',
     large: false,
     body: `<div class="detail-title">${appIcon(app)}<div><h3>${esc(app.name)}</h3><span class="muted">${esc(label)}</span></div></div>
     <p>${esc(app.description)}</p><p class="muted">${esc(more)}</p>
-    <div class="inline-actions">${app.url ? link(app.url, 'Webseite') : ''}${app.repo ? link(app.repo, 'Quellcode', 'github') : ''}</div>`,
+    <div class="inline-actions">${app.url && app.kind !== 'repo' ? link(app.url, 'Webseite') : ''}${app.repo ? link(app.repo, 'Quellcode', 'github') : ''}</div>`,
     ok: null,
     cancel: null,
     setup(d, done) {
@@ -62,7 +64,7 @@ export function programDetails(os, app) {
         done();
         os.pin(app);
       };
-      $('[data-do=pin]', d).hidden = ['library', 'files'].includes(app.id);
+      $('[data-do=pin]', d).hidden = docked.includes(app.id);
       $('[data-do=open]', d).onclick = () => {
         done();
         safe(() => os.launch(app.id));
@@ -77,6 +79,7 @@ const librarySections = {
   ...groups,
   installed: ['Hinzugefügt', 'package-open'],
   page: ['Projektseiten', 'globe'],
+  repo: ['Repositories', 'git-branch'],
 };
 export function library(w, os, args) {
   w.node.classList.add('with-sidebar', 'library-window');
@@ -96,7 +99,7 @@ export function library(w, os, args) {
   w.body.innerHTML = `<aside class="sidebar" aria-label="Programme filtern">
    <nav>${Object.entries(librarySections).slice(0, 3).map(sidebarItem).join('')}
    <h3>Kategorien</h3>${Object.entries(groups).map(sidebarItem).join('')}
-   <hr>${Object.entries(librarySections).slice(-2).map(sidebarItem).join('')}
+   <hr>${Object.entries(librarySections).slice(-3).map(sidebarItem).join('')}
    </nav>
    <button class="add-app" data-do="add">${icon('plus-circle')} App hinzufügen</button></aside>
    <div class="libmain">
@@ -128,9 +131,9 @@ export function library(w, os, args) {
     const keys = section === 'pins' ? os.prefs.pins : section === 'recent' ? os.prefs.history : null;
     const items = findMatches(os, lastQuery).filter((a) => {
       if (keys) return keys.includes(a.id);
-      if (section === 'page') return a.kind === 'page';
+      if (['page', 'repo'].includes(section)) return a.kind === section;
       if (section === 'installed') return ['local', 'installed', 'sample'].includes(a.kind);
-      if (section === 'all') return a.kind !== 'page';
+      if (section === 'all') return !!lastQuery || !['page', 'repo'].includes(a.kind);
       return section === a.group;
     });
     if (sort === 'name') items.sort((a, b) => collate(a.name, b.name));
@@ -177,7 +180,9 @@ export function library(w, os, args) {
     $('.lib-status span', w.body).textContent =
       section === 'page'
         ? plural(apps.length, 'Projektseite', 'Projektseiten')
-        : plural(apps.length, 'Programm', 'Programme');
+        : section === 'repo'
+          ? plural(apps.length, 'Repository', 'Repositories')
+          : plural(apps.length, 'Programm', 'Programme');
     $('.lib-status label', w.body).hidden = view === 'rows';
     scroll.scrollTop = reset ? 0 : scrollTop;
     if (focus)

@@ -105,6 +105,8 @@ export function transfer(w, os) {
     }
   }
   on(w.signal, 'abort', stop);
+  w.live = () =>
+    folder && 'Die regelmäßige Sicherung in „' + folder.name + '“ endet. Wähle den Ordner dort neu aus.';
   async function automatic() {
     if (folder) return stop();
     try {
@@ -156,7 +158,7 @@ export function transfer(w, os) {
         <ul>${[...plan.apps.values()].map((a) => '<li>' + esc(a.name) + '</li>').join('')}</ul>`
           : ''
       }
-      ${plan.prefs ? '<label class="pref"><input type="checkbox" name="prefs">Aktuelle Darstellung, Dock und Schreibtischnamen ersetzen</label>' : ''}`,
+      ${plan.prefs ? '<label class="pref"><input type="checkbox" name="prefs"><span>Einstellungen übernehmen<small>Ersetzt Darstellung, Dock, Schreibtischnamen und Suchdienst. Favoriten im Browser kommen hinzu.</small></span></label>' : ''}`,
       validate: (data) => {
         if (!plan.files.size && !data.apps) fail('Wähle die Apps aus oder brich den Import ab.');
         return data;
@@ -164,7 +166,16 @@ export function transfer(w, os) {
     });
     if (!opts) return;
     const result = await fs.change((files, apps) => applyBackup(plan, !!opts.apps, files, apps));
-    if (result.prefs && opts.prefs) os.configure(result.prefs);
+    if (result.prefs && opts.prefs) {
+      const { sites, apart } = os.prefs,
+        saved = { sites: [], apart: [], ...result.prefs };
+      const more = [saved.sites].flat().filter((s) => !sites.some((own) => own.url === s?.url));
+      os.configure({
+        ...saved,
+        sites: [...sites, ...more],
+        apart: [...new Set([...apart, saved.apart].flat())],
+      });
+    }
     status.textContent =
       'Import abgeschlossen. Hinzugefügt wurden ' +
       result.added +

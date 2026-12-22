@@ -36,8 +36,15 @@ await both(async (browser, name, url) =>
       'https://github.com/GodModeAI2025/password-vault-local',
     );
     await p.keyboard.press('Escape');
+    // Projects without an app page are found from „Alle Programme“ too.
+    await lib.locator('input:visible[type=search]').fill('PodStudio');
+    await lib.locator('.app-open', { hasText: 'PodStudio' }).first().waitFor();
     await lib.locator('input:visible[type=search]').fill('');
     await btn(lib, 'tiles').click();
+    await dock(p, 'browser').click({ button: 'right' });
+    await choice(p, 'Informationen');
+    assert(!(await details.locator('[data-do=pin]').isVisible()), 'Fester Platz im Dock');
+    await p.keyboard.press('Escape');
     await log('Kontextmenüs, Listenansicht, Suchfeld, Tastatur und GitHub-Link');
     await system(p, 'view').click();
     await choice(p, 'Größere Schrift');
@@ -69,7 +76,7 @@ await both(async (browser, name, url) =>
     await waitText(w.frameLocator('iframe').locator('p'), '/seite2');
     await waitValue(field, 'https://aurora.test/seite2');
     await closing(p, w);
-    await log('Webfenster mit zwei lokalen Testantworten, Zurück und Vorwärts');
+    await log('Browser mit zwei lokalen Testantworten, Zurück und Vorwärts');
     const apps = ['calculator', 'terminal', 'MDDIFF', 'files'];
     for (const id of apps) await open(p, id);
     await system(p, 'view').click();

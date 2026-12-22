@@ -1,6 +1,6 @@
 // Deliberately cache only the explicitly versioned shell in our registration scope.
 const prefix = 'aurora-desktop-v1-',
-  key = prefix + '8290c39c382164a6';
+  key = prefix + '417163b0bf19c4cf';
 const files = ['index.html', 'manifest.webmanifest', 'assets/icon-192.png', 'assets/icon-512.png'].map(
   (x) => new URL(x, self.registration.scope).href,
 );

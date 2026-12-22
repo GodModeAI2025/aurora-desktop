@@ -9,9 +9,12 @@ Die Links in der ersten Spalte öffnen die App in Aurora. Orca Remote benötigt 
 | Programm | Einsatz | Direkt zur App |
 | --- | --- | --- |
 | [WissensTresor](https://godmodeai2025.github.io/aurora-desktop/#app=knowledge-vault) | Notizen, Markdown und Quellen über einen Wissensgraphen verbinden. | [Webseite](https://godmodeai2025.github.io/knowledge-vault/) · [Code](https://github.com/GodModeAI2025/knowledge-vault) |
+| [Lesesteg](https://godmodeai2025.github.io/aurora-desktop/#app=lesesteg) | Artikel, PDF und EPUB lesen, Stellen markieren und Notizen exportieren. | [Webseite](https://godmodeai2025.github.io/lesesteg/) · [Code](https://github.com/GodModeAI2025/lesesteg) |
 | [DokuFolie](https://godmodeai2025.github.io/aurora-desktop/#app=document-slide-studio) | Dokumente schreiben, Folien gestalten und mit Referentenansicht präsentieren. | [Webseite](https://godmodeai2025.github.io/document-slide-studio/) · [Code](https://github.com/GodModeAI2025/document-slide-studio) |
 | [Tabellen BI](https://godmodeai2025.github.io/aurora-desktop/#app=spreadsheet-bi-studio) | Tabellen bearbeiten, CSV auswerten, Kennzahlen und Diagramme erstellen. | [Webseite](https://godmodeai2025.github.io/spreadsheet-bi-studio/) · [Code](https://github.com/GodModeAI2025/spreadsheet-bi-studio) |
 | [FinanzBuch](https://godmodeai2025.github.io/aurora-desktop/#app=invoice-finance-book) | Angebote, E-Rechnungen und ZUGFeRD-PDFs erstellen. Einnahmen und Ausgaben erfassen. | [Webseite](https://godmodeai2025.github.io/invoice-finance-book/) · [Code](https://github.com/GodModeAI2025/invoice-finance-book) |
+| [Briefblick](https://godmodeai2025.github.io/aurora-desktop/#app=briefblick) | E-Mails aus mehreren Postfächern importieren, neue Absender freigeben und antworten. | [Webseite](https://godmodeai2025.github.io/briefblick/) · [Code](https://github.com/GodModeAI2025/briefblick) |
+| [Fahrtspur](https://godmodeai2025.github.io/aurora-desktop/#app=fahrtspur) | Fahrtenbuch mit GPX-Import, GPS-Aufzeichnung und Kilometerberichten führen. | [Webseite](https://godmodeai2025.github.io/fahrtspur/) · [Code](https://github.com/GodModeAI2025/fahrtspur) |
 | [VertriebsDesk](https://godmodeai2025.github.io/aurora-desktop/#app=crm-pipeline-desk) | Kunden, Aktivitäten und die CRM-Vertriebspipeline pflegen. | [Webseite](https://godmodeai2025.github.io/crm-pipeline-desk/) · [Code](https://github.com/GodModeAI2025/crm-pipeline-desk) |
 | [Zeugnisgenerator](https://godmodeai2025.github.io/aurora-desktop/#app=Zeugnisgenerator) | Arbeitszeugnisse auf Deutsch und Englisch verfassen. | [Webseite](https://godmodeai2025.github.io/Zeugnisgenerator/) · [Code](https://github.com/GodModeAI2025/Zeugnisgenerator) |
 
@@ -20,11 +23,14 @@ Die Links in der ersten Spalte öffnen die App in Aurora. Orca Remote benötigt 
 | Programm | Einsatz | Direkt zur App |
 | --- | --- | --- |
 | [TerminPlaner](https://godmodeai2025.github.io/aurora-desktop/#app=calendar-booking-planner) | Termine koordinieren, Räume buchen und über freie Zeiten abstimmen. Kalender, ICS | [Webseite](https://godmodeai2025.github.io/calendar-booking-planner/) · [Code](https://github.com/GodModeAI2025/calendar-booking-planner) |
+| [Aufgabenlotse](https://godmodeai2025.github.io/aurora-desktop/#app=aufgabenlotse) | Aufgaben mit Terminen und Wiederholungen planen und Projekte als Datei teilen. | [Webseite](https://godmodeai2025.github.io/aufgabenlotse/) · [Code](https://github.com/GodModeAI2025/aufgabenlotse) |
 | [PMO Suite](https://godmodeai2025.github.io/aurora-desktop/#app=pmo-suite) | Portfolios steuern, Projekte bewerten und Kapazitäten einplanen. | [Webseite](https://godmodeai2025.github.io/pmo-suite/) · [Code](https://github.com/GodModeAI2025/pmo-suite) |
 | [SprintBoard](https://godmodeai2025.github.io/aurora-desktop/#app=work-board-suite) | Aufgaben in Liste, Gantt und Kanban organisieren. | [Webseite](https://godmodeai2025.github.io/work-board-suite/) · [Code](https://github.com/GodModeAI2025/work-board-suite) |
 | [ScrumPro](https://godmodeai2025.github.io/aurora-desktop/#app=scrumpro) | Backlog, Stories und Sprints im Team bearbeiten. | [Webseite](https://godmodeai2025.github.io/scrumpro/) · [Code](https://github.com/GodModeAI2025/scrumpro) |
 | [ZeitBudget](https://godmodeai2025.github.io/aurora-desktop/#app=time-budget-tracker) | Arbeitszeiten buchen, Stundenzettel erstellen und Budgets verfolgen. | [Webseite](https://godmodeai2025.github.io/time-budget-tracker/) · [Code](https://github.com/GodModeAI2025/time-budget-tracker) |
+| [Zeitbilanz](https://godmodeai2025.github.io/aurora-desktop/#app=zeitbilanz) | Arbeitszeit per Stoppuhr erfassen und nach Kunde, Projekt und Team auswerten. | [Webseite](https://godmodeai2025.github.io/zeitbilanz/) · [Code](https://github.com/GodModeAI2025/zeitbilanz) |
 | [RedaktionsPlaner](https://godmodeai2025.github.io/aurora-desktop/#app=social-media-planner) | Social-Media-Beiträge entwerfen, freigeben und einplanen. | [Webseite](https://godmodeai2025.github.io/social-media-planner/) · [Code](https://github.com/GodModeAI2025/social-media-planner) |
+| [Redaktionstakt](https://godmodeai2025.github.io/aurora-desktop/#app=redaktionstakt) | Ideen sammeln, Beiträge für mehrere Kanäle prüfen, freigeben und auswerten. | [Webseite](https://godmodeai2025.github.io/redaktionstakt/) · [Code](https://github.com/GodModeAI2025/redaktionstakt) |
 
 ## Kreativstudio
 
@@ -32,6 +38,7 @@ Die Links in der ersten Spalte öffnen die App in Aurora. Orca Remote benötigt 
 | --- | --- | --- |
 | [AufnahmeStudio](https://godmodeai2025.github.io/aurora-desktop/#app=audio-screen-studio) | Podcast mit Gästen, Audio und Bildschirm aufnehmen und Tonspuren schneiden. | [Webseite](https://godmodeai2025.github.io/audio-screen-studio/) · [Code](https://github.com/GodModeAI2025/audio-screen-studio) |
 | [Leselicht](https://godmodeai2025.github.io/aurora-desktop/#app=leselicht) | Teleprompter für eigene Skripte. Für Bild-in-Bild im Tab starten. | [Webseite](https://godmodeai2025.github.io/leselicht/) · [Code](https://github.com/GodModeAI2025/leselicht) |
+| [Sprechfaden](https://godmodeai2025.github.io/aurora-desktop/#app=sprechfaden) | Diktate und Gespräche aufnehmen, verschriftlichen und als Protokoll festhalten. | [Webseite](https://godmodeai2025.github.io/sprechfaden/) · [Code](https://github.com/GodModeAI2025/sprechfaden) |
 | [CDESIGN](https://godmodeai2025.github.io/aurora-desktop/#app=CDESIGN) | Grafiken und Layouts erstellen, Bilder bearbeiten und exportieren. | [Webseite](https://godmodeai2025.github.io/CDESIGN/) · [Code](https://github.com/GodModeAI2025/CDESIGN) |
 | [HoloDuo](https://godmodeai2025.github.io/aurora-desktop/#app=holo-duo) | 3D-Modelle als räumliche Projektion betrachten. | [Webseite](https://godmodeai2025.github.io/holo-duo/) · [Code](https://github.com/GodModeAI2025/holo-duo) |
 | [QR Studio](https://godmodeai2025.github.io/aurora-desktop/#app=qr-studio) | QR-Codes mit Foto, Logo und GiroCode erstellen und lesen. | [Webseite](https://godmodeai2025.github.io/qr-studio/) · [Code](https://github.com/GodModeAI2025/qr-studio) |
@@ -42,6 +49,8 @@ Die Links in der ersten Spalte öffnen die App in Aurora. Orca Remote benötigt 
 | Programm | Einsatz | Direkt zur App |
 | --- | --- | --- |
 | [Konferenzraum](https://godmodeai2025.github.io/aurora-desktop/#app=konferenzraum) | Videokonferenzen planen, einladen und den Bildschirm teilen. | [Webseite](https://godmodeai2025.github.io/konferenzraum/) · [Code](https://github.com/GodModeAI2025/konferenzraum) |
+| [Teamhafen](https://godmodeai2025.github.io/aurora-desktop/#app=teamhafen) | Im Team chatten, Dateien austauschen und Videogespräche führen. | [Webseite](https://godmodeai2025.github.io/teamhafen/) · [Code](https://github.com/GodModeAI2025/teamhafen) |
+| [Fernfenster](https://godmodeai2025.github.io/aurora-desktop/#app=fernfenster) | Fernhilfe zu zweit. Bildschirm zeigen, markieren und gemeinsam Notizen führen. | [Webseite](https://godmodeai2025.github.io/fernfenster/) · [Code](https://github.com/GodModeAI2025/fernfenster) |
 | [Whiteboard](https://godmodeai2025.github.io/aurora-desktop/#app=CollaborationDraw) | Ideen und Skizzen gemeinsam auf einer Zeichenfläche bearbeiten. | [Webseite](https://godmodeai2025.github.io/CollaborationDraw/) · [Code](https://github.com/GodModeAI2025/CollaborationDraw) |
 | [Timer4Scrum](https://godmodeai2025.github.io/aurora-desktop/#app=Timer4Scrum) | Besprechungen takten und mit Planning Poker schätzen. | [Webseite](https://godmodeai2025.github.io/Timer4Scrum/) · [Code](https://github.com/GodModeAI2025/Timer4Scrum) |
 | [UmfrageWerk](https://godmodeai2025.github.io/aurora-desktop/#app=form-survey-builder) | Formulare, Umfragen und Checklisten gestalten und auswerten. | [Webseite](https://godmodeai2025.github.io/form-survey-builder/) · [Code](https://github.com/GodModeAI2025/form-survey-builder) |
@@ -73,6 +82,10 @@ Die Links in der ersten Spalte öffnen die App in Aurora. Orca Remote benötigt 
 | [Kronhafen](https://godmodeai2025.github.io/aurora-desktop/#app=GTWOW) | Die Gilde der Raben aufbauen und Abenteuer erleben. | [Webseite](https://godmodeai2025.github.io/GTWOW/) · [Code](https://github.com/GodModeAI2025/GTWOW) |
 | [LineRacer](https://godmodeai2025.github.io/aurora-desktop/#app=LineRacer) | Leuchtspuren in einem rasanten Motorradrennen ziehen. | [Webseite](https://godmodeai2025.github.io/LineRacer/) · [Code](https://github.com/GodModeAI2025/LineRacer) |
 | [Hellwave](https://godmodeai2025.github.io/aurora-desktop/#app=LineShoot) | In der 3D-Arena solo oder im Duell spielen. | [Webseite](https://godmodeai2025.github.io/LineShoot/) · [Code](https://github.com/GodModeAI2025/LineShoot) |
+| [Gezeitenhain](https://godmodeai2025.github.io/aurora-desktop/#app=gezeitenhain) | Als Gottheit Land formen und zwei Dörfer durch Ebbe und Flut führen. | [Webseite](https://godmodeai2025.github.io/gezeitenhain/) · [Code](https://github.com/GodModeAI2025/gezeitenhain) |
+| [Funkenchor](https://godmodeai2025.github.io/aurora-desktop/#app=funkenchor) | Melodien im Nachtwald merken und nachspielen, allein oder als Staffel. | [Webseite](https://godmodeai2025.github.io/funkenchor/) · [Code](https://github.com/GodModeAI2025/funkenchor) |
+| [Klippenvier](https://godmodeai2025.github.io/aurora-desktop/#app=klippenvier) | Vier Siegel verbinden, gegen den Computer, zu zweit oder im Browserduell. | [Webseite](https://godmodeai2025.github.io/klippenvier/) · [Code](https://github.com/GodModeAI2025/klippenvier) |
+| [Prismenspur](https://godmodeai2025.github.io/aurora-desktop/#app=prismenspur) | Mit Farben und Formen in zehn Versuchen die verborgene Folge finden. | [Webseite](https://godmodeai2025.github.io/prismenspur/) · [Code](https://github.com/GodModeAI2025/prismenspur) |
 
 ## Integrierte Werkzeuge
 
@@ -84,12 +97,12 @@ Die Links in der ersten Spalte öffnen die App in Aurora. Orca Remote benötigt 
 | [Rechner](https://godmodeai2025.github.io/aurora-desktop/#app=calculator) | Rechnen mit Klammern, Prozenten und einem Verlauf. |
 | [Terminal](https://godmodeai2025.github.io/aurora-desktop/#app=terminal) | Mit Befehlen Dateien verwalten, Programme öffnen und Fenster anordnen. |
 | [Werkbank](https://godmodeai2025.github.io/aurora-desktop/#app=workshop) | Eigene HTML-Projekte bearbeiten, isoliert ausprobieren und als App einrichten. |
-| [Webfenster](https://godmodeai2025.github.io/aurora-desktop/#app=browser) | Eine Webadresse in einer eingeschränkten Ansicht öffnen. |
+| [Browser](https://godmodeai2025.github.io/aurora-desktop/#app=browser) | Im Web surfen und suchen, mit Tabs, Favoriten und Verlauf. |
 | [App-Verwaltung](https://godmodeai2025.github.io/aurora-desktop/#app=install) | Eigene HTML-Apps und BrowserOS-Pakete lokal installieren. |
 | [Datensicherung](https://godmodeai2025.github.io/aurora-desktop/#app=transfer) | Dateien und Einstellungen sichern oder alte BrowserOS-Daten übernehmen. |
 | [Einstellungen](https://godmodeai2025.github.io/aurora-desktop/#app=settings) | Schreibtisch, Hintergrund, Dock, Bedienung und Speicher einrichten. |
 | [Handbuch](https://godmodeai2025.github.io/aurora-desktop/#app=help) | Kurzbefehle, Browser-Test, WebMCP, Datenschutz und Lizenzen. |
-| [MD Diff](https://godmodeai2025.github.io/aurora-desktop/#app=MDDIFF) | Zwei Markdown-Dateien oder Texte im Browser vergleichen. |
+| [MD Diff](https://godmodeai2025.github.io/aurora-desktop/#app=MDDIFF) | Zwei Markdown-Dateien oder Texte im Browser vergleichen. [Code](https://github.com/GodModeAI2025/MDDIFF) |
 
 ## Projektseiten
 
@@ -115,6 +128,7 @@ In Aurora findest du diese Seiten unter [Programme → Projektseiten](https://go
 - [Loop Engineering](https://godmodeai2025.github.io/LoopCreatorSkill/) · [Repository](https://github.com/GodModeAI2025/LoopCreatorSkill)
 - [MissionForge](https://godmodeai2025.github.io/MissionForge/) · [Repository](https://github.com/GodModeAI2025/MissionForge)
 - [Mobileconfig Builder](https://godmodeai2025.github.io/mobileconfig-builder/) · [Repository](https://github.com/GodModeAI2025/mobileconfig-builder)
+- [Impressum](https://godmodeai2025.github.io/MarkZimmermann/) · [Repository](https://github.com/GodModeAI2025/MarkZimmermann)
 - [Lumi](https://godmodeai2025.github.io/MyAssistant/) · [Repository](https://github.com/GodModeAI2025/MyAssistant)
 - [Nexus Framework](https://godmodeai2025.github.io/nexus-framework/) · [Repository](https://github.com/GodModeAI2025/nexus-framework)
 - [NightShift](https://godmodeai2025.github.io/NightShift/) · [Repository](https://github.com/GodModeAI2025/NightShift)
@@ -134,7 +148,27 @@ In Aurora findest du diese Seiten unter [Programme → Projektseiten](https://go
 - [SpecForge](https://godmodeai2025.github.io/specforge-ai-skill/) · [Repository](https://github.com/GodModeAI2025/specforge-ai-skill)
 - [Herdr Factory](https://godmodeai2025.github.io/SW_Factory/) · [Repository](https://github.com/GodModeAI2025/SW_Factory)
 - [TaskPulse](https://godmodeai2025.github.io/taskpulse/) · [Repository](https://github.com/GodModeAI2025/taskpulse)
+- [Think Different! Think AI!](https://thinkdifferentai.de/) · [Repository](https://github.com/GodModeAI2025/ThinkDifferentThinkAI)
 - [Win-to-Race](https://godmodeai2025.github.io/win2race/) · [Repository](https://github.com/GodModeAI2025/win2race)
 - [Work Transformation](https://godmodeai2025.github.io/Work-Transformation-Suite/) · [Repository](https://github.com/GodModeAI2025/Work-Transformation-Suite)
 - [WorkMCP](https://godmodeai2025.github.io/WorkMCP/) · [Repository](https://github.com/GodModeAI2025/WorkMCP)
 - [Zettelkasten](https://godmodeai2025.github.io/Zettelkasten-2Brain-/) · [Repository](https://github.com/GodModeAI2025/Zettelkasten-2Brain-)
+
+## Repositories
+
+Diese Projekte haben keine eigene Webseite. In Aurora stehen sie unter [Programme → Repositories](https://godmodeai2025.github.io/aurora-desktop/#app=library&section=repo) und öffnen auf GitHub.
+
+- [AIMicro](https://github.com/GodModeAI2025/AIMicro) · iPhone als Fernbedienung für Codex-Chats und Claude-Code-Terminals auf dem Mac.
+- [MCPAnything](https://github.com/GodModeAI2025/AnyMCP) · Selbst betriebenes Gateway, das REST, SOAP, GraphQL und SQL als MCP-Werkzeuge anbietet.
+- [CaptiveAI](https://github.com/GodModeAI2025/AnyWiFiiOS) · iPhone- und iPad-App, die Anmeldungen in öffentlichen WLANs lernt und wiederholt.
+- [Skriptum](https://github.com/GodModeAI2025/ChessMD) · Markdown-Schreibplatz für iPhone und iPad, in Entwicklung.
+- [Claude.MD](https://github.com/GodModeAI2025/Claude.MD) · Persönliche Arbeitsregeln für Claude Code und andere Coding-Agenten.
+- [CollabMD](https://github.com/GodModeAI2025/CollabMD) · Gemeinsame Kanäle und Threads für Agenten als Markdown in einem Git-Repository.
+- [ERNA-AI](https://github.com/GodModeAI2025/ErnaAI) · Terminal-Anwendung für Mandantenakten, Notizen und Fristen einer Steuerkanzlei.
+- [Git2Prompt](https://github.com/GodModeAI2025/Git2Prompt) · Skill, der aus einem Repository einen passenden Coding-Prompt ableitet.
+- [Git2Skill](https://github.com/GodModeAI2025/Git2Skill) · Konzept, um aus Git-Repositories wiederverwendbare Skills abzuleiten.
+- [HyperCard AI](https://github.com/GodModeAI2025/hypercardAI-) · Aus einem Satz oder einer Skizze lokal eine SwiftUI-App erzeugen.
+- [Kimi K3 in C für macOS](https://github.com/GodModeAI2025/kimi-k3-in-c-macos) · Patch, Installer und Prüfsuite für den Betrieb auf Apple Silicon.
+- [myMarkDown](https://github.com/GodModeAI2025/myMarkDown) · Markdown-Arbeitsplatz für den Desktop mit Git-Zweigen und Änderungsvergleich.
+- [NanoSkills](https://github.com/GodModeAI2025/NanoSkills) · Prompt-Begleiter für Bilder mit 17 Kategorien und Ergebnisprüfung.
+- [PodStudio](https://github.com/GodModeAI2025/Podcast-_Studio) · Podcast-Studio für Apple-Geräte mit lokalen Mehrspuraufnahmen und MP3-Export.
