@@ -17,7 +17,7 @@ const core = [
     'system',
     'blocks',
     'pearl',
-    'Alle Apps finden, in Fenstern starten und im Dock ablegen.',
+    'Alle Apps finden, in Fenstern starten, im Dock ablegen und Repositories einhängen.',
   ],
   [
     'files',
@@ -25,7 +25,7 @@ const core = [
     'system',
     'folder',
     'aqua',
-    'Lokale Dokumente ordnen, importieren, sichern und wiederherstellen.',
+    'Lokale Dokumente in Liste oder Spalten ordnen, importieren, sichern und wiederherstellen.',
   ],
   [
     'editor',
@@ -81,7 +81,7 @@ const core = [
     'system',
     'archive-restore',
     'mint',
-    'Dateien und Einstellungen sichern oder alte BrowserOS-Daten übernehmen.',
+    'Dateien und Einstellungen sichern, auf Wunsch verschlüsselt, oder alte BrowserOS-Daten übernehmen.',
   ],
   [
     'settings',
@@ -512,6 +512,24 @@ const projects = [
     'iris',
     'Mit Farben und Formen in zehn Versuchen die verborgene Folge finden.',
   ],
+  [
+    'luftpfeil',
+    'Luftpfeil',
+    'play',
+    'target',
+    'berry',
+    'Darts mit der bloßen Hand vor der Webcam werfen, auch mit Maus oder Tastatur.',
+    'cam',
+  ],
+  [
+    'knuellwurf',
+    'Knüllwurf',
+    'play',
+    'hand-grab',
+    'amber',
+    'Papierknäuel mit der bloßen Hand vor der Webcam in den Papierkorb werfen.',
+    'cam',
+  ],
 ];
 
 // Documentation, demos and project sites stay separate from runnable tools.
@@ -613,7 +631,7 @@ export const commands = {
   desktop: 'library',
 };
 function record([id, name, group, icon, tint, description, features = '', path = id], kind) {
-  const online = kind === 'web' || kind === 'page';
+  const online = kind === 'web';
   return {
     id,
     name,
@@ -627,30 +645,20 @@ function record([id, name, group, icon, tint, description, features = '', path =
     repo: online ? github + (path.includes('://') ? id : path.split('/')[0]) : null,
   };
 }
+export const repository = (url, name, description, id = url.replace(/^https?:\/\//, '')) => ({
+  ...record([id, name, 'repo', 'git-branch', 'graphite', description, 'tab'], 'repo'),
+  url,
+  repo: url,
+});
 export function catalog(edition) {
   const items = [
     ...core.map((r) => record(r, 'builtin')),
     ...projects.map((r) => record(r, 'web')),
-    ...pages.map(([id, name, address]) =>
-      record(
-        [
-          id,
-          name,
-          'page',
-          'newspaper',
-          'silver',
-          'Projektseite mit Informationen und Links zu ' + name + '.',
-          '',
-          address,
-        ],
-        'page',
-      ),
-    ),
-    ...repos.map(([id, name, description]) => ({
-      ...record([id, name, 'repo', 'git-branch', 'graphite', description, 'tab'], 'repo'),
-      url: github + id,
-      repo: github + id,
+    ...pages.map(([id, name, address]) => ({
+      ...repository(github + id, name, 'Projekt mit eigener Webseite.', id),
+      page: new URL((address || id) + '/', site).href,
     })),
+    ...repos.map(([id, name, description]) => repository(github + id, name, description, id)),
   ];
   for (const app of items) {
     const file = edition.paths?.[app.id];
@@ -679,6 +687,9 @@ export function catalog(edition) {
 }
 // These always sit at the start of the dock.
 export const docked = ['files', 'library', 'browser'];
+// At phone size these have a fixed place in the dock and on the home screen.
+export const phoneDock = [...docked, 'settings'];
+export const phoneApps = ['editor', 'calculator', 'terminal', 'transfer', 'install', 'help'];
 export const initialPins = [
   'knowledge-vault',
   'calendar-booking-planner',

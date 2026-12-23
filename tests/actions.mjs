@@ -46,3 +46,34 @@ export async function session(browser, name, url, test, options = {}) {
   await log('Kein JavaScript- oder HTTP-Fehler');
   await state.c.close();
 }
+// At phone size the way to an app leads over the home screen.
+export async function home(p, id) {
+  if (await p.locator('#homebar').isVisible()) await p.locator('#homebar').click();
+  await p.locator('body.home').waitFor();
+  await p.locator('#dock [data-key="' + id + '"], .page [data-key="' + id + '"]').first().click();
+}
+export const quiet = async (p) => {
+  for (const b of await p.locator('#notices [data-do=dismiss]').all()) await b.click();
+};
+// Text in the search field keeps the first Escape to itself in some browsers.
+export async function closeSearch(p) {
+  await p.locator('.spot-input input').fill('');
+  await p.keyboard.press('Escape');
+  await p.locator('dialog[open]').waitFor({ state: 'detached' });
+}
+// Checks that do not depend on each other. One that fails does not hide the next.
+export function steps(name) {
+  const failed = [];
+  return {
+    async step(text, run) {
+      try {
+        await run();
+        console.log(name, text);
+      } catch (error) {
+        failed.push(text);
+        console.log(name, 'FEHLER', text, '·', error.message.slice(0, 1500));
+      }
+    },
+    finish: () => assert.deepEqual(failed, []),
+  };
+}

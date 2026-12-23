@@ -107,11 +107,11 @@ export function settings(w, os, args) {
           .join('')}
         ${pref('Zusammen starten', row('group', 'Gruppe anlegen …'), 'Bis zu acht Apps auf diesem Schreibtisch öffnen.')}</div>`,
       dock: `<h2>Dock und Programme</h2><div class="pref-group">
-        ${scale('Größe im Dock', 'dockScale', 38, 72)}${toggle('magnify', 'Symbole beim Zeigen vergrößern')}
+        <div class="desk-only">${scale('Größe im Dock', 'dockScale', 38, 72)}${toggle('magnify', 'Symbole beim Zeigen vergrößern')}</div>
         ${scale('Größe in der Übersicht', 'iconSize', 42, 82)}
         ${toggle('hideFiles', 'Schreibtischsymbole ausblenden')}
         ${pref('Standardbelegung', row('reset', 'Dock zurücksetzen'))}</div>
-        <p class="hint">Ziehe Apps aus „Programme“ in das Dock. Ein Rechtsklick oder längeres Berühren öffnet weitere Optionen.</p>
+        <p class="hint"><span class="desk-only">Ziehe Apps aus „Programme“ in das Dock. </span>Ein Rechtsklick oder längeres Berühren öffnet weitere Optionen.</p>
         <h3>Angeheftet</h3><div class="pref-group">${
           p.pins
             .map((id, i) => {
@@ -135,7 +135,7 @@ export function settings(w, os, args) {
     const apps = [...os.apps.values()]
       .filter(
         (a) =>
-          !['page', 'installed'].includes(a.kind) &&
+          a.kind !== 'installed' &&
           !a.features.includes('tab') &&
           !['editor', 'settings', 'transfer', 'install'].includes(a.id),
       )
@@ -369,7 +369,8 @@ export function help(w, os, args) {
       area.innerHTML = `<h2>Deine Daten</h2>
        <p>Der Schreibtisch speichert seine Dateien im Browserprofil. Das Dock, die Ansicht und die Fensterpositionen liegen ebenfalls auf diesem Gerät. Wenn du Websitedaten löschst oder im privaten Modus arbeitest, können Änderungen verloren gehen.</p>
        <p>Die Programme im Webkatalog laden beim Öffnen die jeweilige Projektseite. Diese Apps verarbeiten Daten nach ihren eigenen Regeln. Anwendungen mit derselben Webadresse einschließlich Port teilen sich den Speicherbereich. Öffne nur vertrauenswürdige Apps.</p>
-       <p>Der Browser in Aurora lädt Webseiten direkt von ihrem Anbieter. Suchbegriffe gehen an den gewählten Suchdienst. Besuchte Adressen merkt sich Aurora nur in diesem Browserprofil. Du kannst die Liste auf der Startseite des Browsers leeren. Favoriten, Suchdienst und die Anbieter, für die du „Eigenes Fenster“ gewählt hast, stehen auch in der Datensicherung. Eine gesicherte Anordnung enthält die offenen Adressen. Spielst du ein YouTube-Video ab, erfährt YouTube die Adresse von Aurora.</p>
+       <p>Der Browser in Aurora lädt Webseiten direkt von ihrem Anbieter. Suchbegriffe gehen an den gewählten Suchdienst. Besuchte Adressen merkt sich Aurora nur in diesem Browserprofil. Du kannst die Liste auf der Startseite des Browsers leeren. Favoriten, Suchdienst und die Anbieter, für die du „Eigenes Fenster“ gewählt hast, stehen auch in der Datensicherung. Sicherungen kannst du dort verschlüsseln, die Daten in diesem Browser selbst bleiben unverschlüsselt. Eine gesicherte Anordnung enthält die offenen Adressen. Spielst du ein YouTube-Video ab, erfährt YouTube die Adresse von Aurora.</p>
+       <p>Hängst du ein Repository ein oder aktualisierst du seine Liste, fragt Aurora direkt GitHub, GitLab, Codeberg oder den Server, den du genannt hast. Er sieht dabei deine IP-Adresse und welches Konto oder Projekt du suchst. Die Liste bleibt in diesem Browserprofil und steht auch in der Datensicherung.</p>
        <p>Eigene HTML-Pakete laufen als getrennte, eingeschränkte Dokumente. Die Dateischnittstelle gibt ihnen einen eigenen Ordner. Weitere Texte teilst du über einen Dialog. Eine Sandbox bietet keinen vollständigen Schutz vor fremdem Code oder verlinkten Inhalten.</p>
        <p>Aurora verwendet keine Analyse-Tracker und lädt keine eigenen Dokumente in eine Cloud. Eine Webadresse oder ein Projektdienst kann eine Netzverbindung aufbauen. Der Browser fragt nach erforderlichen Berechtigungen.</p>
        ${row('backup', 'Datensicherung öffnen')}`;
@@ -380,20 +381,27 @@ export function help(w, os, args) {
       <div class="actions">${row('library', 'Programme')}${row('files', 'Dateien')}${row('settings', 'Einstellungen')}</div>
       <h3>Apps und Dokumente</h3>
       <p>Lege Programme per Kontextmenü im Dock ab. Über „App hinzufügen“ installierst du eigene HTML-Apps. In „Dateien“ öffnest du lokale Dokumente mit einem Klick. Im Schreibraum kannst du alte Fassungen wiederherstellen.</p>
+      <p>Oben in „Dateien“ wechselst du von der Liste zu den Spalten. Dort steht jeder geöffnete Ordner in einer eigenen Spalte, ganz rechts die Vorschau der gewählten Datei. Ein Klick wählt aus, ein Doppelklick oder die Eingabetaste öffnet die Datei. Mit den Pfeiltasten gehst du durch die Ordner. Mit der Maus ziehst du Dateien und Ordner in eine andere Spalte oder auf einen Ordner.</p>
       <p>Einige Apps benötigen für Gerätefreigaben oder ein eigenes Fenster den Start in einem separaten Tab. Verwende den Pfeil rechts in der Titelleiste. </p>
       ${os.local ? '<p>Für Module und größere Projekte starte die lokale Ausgabe über Start.command auf dem Mac oder mit „node start.mjs“. Der Direktstart der HTML-Datei unterstützt nur einen Teil der Apps.</p>' : ''}
       <p>Über „Kopie in App öffnen“ kannst du einzelne Dokumente übergeben. Leselicht liest Skripte, WissensTresor speichert Notizen, Tabellen BI importiert CSV und QR Studio öffnet Bilder. Die Apps und Aurora brauchen dafür dieselbe Webadresse. Bei direktem Dateistart erhältst du stattdessen einen Download zum Importieren.</p>
+      <h3>Repositories einhängen</h3>
+      <p>Klicke in „Programme“ links unter Repositories auf „Einhängen …“ und nenne ein Konto, eine Gruppe oder ein Projekt, zum Beispiel github.com/name oder gitlab.com/gruppe/projekt. Codeberg und eigene Server mit GitLab, Gitea oder Forgejo gehen auch. Auf dem Telefon steht der Eintrag unter „Mehr“. Die Projekte findest du danach in der Seitenleiste und in der Suche, sie öffnen beim Anbieter in einem eigenen Tab.</p>
+      <h3>Auf dem Telefon</h3>
+      <p>Auf einem schmalen Bildschirm sieht Aurora aus wie ein iPhone. Deine Programme liegen auf Seiten zum Wischen, darunter Suche und Dock. Eine geöffnete App füllt den ganzen Bildschirm. Mit dem Strich am unteren Rand kommst du zurück, tippe darauf oder wische ihn nach oben. Hältst du ihn gedrückt, siehst du alle offenen Apps. Ist noch keine offen, kannst du dort die letzte Sitzung oder die gesicherte Anordnung öffnen. Beides findest du auch über die Suche. Am Rechner passiert dasselbe, wenn du das Browserfenster so schmal ziehst.</p>
       <h3>Fenster anordnen</h3>
       <p>Ziehe ein Fenster an eine Seite für eine Hälfte, in eine Ecke für ein Viertel und nach oben, um es zu maximieren. Der untere Rand bietet Drittel und zwei Drittel an. Auf einem hochkant stehenden Bildschirm liegen die Teile übereinander. Dort findest du obere Hälfte, Drittel, zwei Drittel und untere Hälfte am linken und rechten Rand, der untere Rand ergibt die untere Hälfte. Alle Aufteilungen, auch zwei Drittel in der Mitte, zeigt „Anordnen …“ in den Fensteroptionen oder ein Rechtsklick auf den grünen Knopf.</p>
       <p>Die Buchstaben entsprechen denen von Magnet. Statt Alt + Umschalt kannst du Strg + Alt drücken, solange kein anderes Programm diese Tasten abfängt. Steht der Cursor in einem Textfeld, wirkt Strg + Alt mit den Pfeilen, auf dem Mac auch mit den Buchstaben. Die übrigen Kürzel gelten wieder, sobald du auf eine freie Stelle der Titelleiste klickst.</p>
       <h3>Mehrere Monitore</h3>
-      <p>Jeder Tab mit Aurora ist ein eigener Monitor. Er hat eigene Fenster, drei eigene Schreibtische und einen eigenen Hintergrund. Dateien, Dock und Einstellungen gelten für alle. Lege die Tabs in getrennte Browserfenster, um sie auf mehrere Bildschirme zu verteilen.</p>
-      <p>Schiebe ein Fenster über seine Optionen, mit der Tastatur oder durch Ziehen auf einen anderen sichtbaren Monitor. Dokumente und Textvergleiche öffnen dort mit demselben Stand. Laufende Web-Apps, Vorschauen und das Terminal starten dort neu, Aurora fragt vorher nach. Unter „Monitore“ holst du ein Fenster zurück.</p>
+      <p>Jeder Tab mit Aurora ist ein eigener Monitor. Er hat eigene Fenster, drei eigene Schreibtische und einen eigenen Hintergrund. Dateien, Dock und Einstellungen gelten für alle.</p>
+      <p><strong>So öffnest du einen neuen Bildschirm.</strong> Wähle „Darstellung → Monitore …“ und dort „Neuer Monitor“ für einen weiteren Tab. „In eigenem Fenster“ öffnet ihn als getrenntes Browserfenster, das du auf einen zweiten Bildschirm ziehen kannst. „Neuer Monitor“ steht auch in der Suche und im Rechtsklickmenü des Schreibtischs. Du kannst Aurora auch einfach in einem weiteren Tab aufrufen. In der Menüleiste steht dann die Nummer des Monitors. Auf Tablet und Telefon findest du „Monitore“ im Kontrollzentrum.</p>
+      <p>Schiebe ein Fenster über seine Optionen, mit der Tastatur oder durch Ziehen auf einen anderen sichtbaren Monitor. Ziehst du es zur Menüleiste, erscheinen alle Monitore verkleinert, und du legst es auf einem davon ab. Ein Klick auf die Nummer in der Menüleiste zeigt dieselben kleinen Bildschirme, auch dort kannst du Fenster hinüberziehen. Dokumente, Textvergleiche und der Rechner öffnen dort mit demselben Stand. Laufende Web-Apps, Vorschauen und das Terminal starten dort neu, Aurora fragt vorher nach. Mit „Hierher holen“ kommt ein Fenster zurück.</p>
       <h3>Browser</h3>
       <p>Tippe in das Adressfeld eine Webadresse oder einen Suchbegriff. Der Stern legt die Seite auf die Startseite des Browsers. Tabs, Favoriten und Verlauf liegen in deinem Browserprofil.</p>
       <p>Viele große Webseiten verbieten die Anzeige innerhalb anderer Seiten, darunter GitHub, YouTube und die meisten Nachrichtenseiten. Aurora erkennt das und öffnet die Seite in einem eigenen Browserfenster über dem Schreibtisch. Hält dein Browser das Fenster zurück, klicke auf „Fenster öffnen“. Bleibt eine Seite trotzdem leer, wähle „Eigenes Fenster“, Aurora merkt sich das, bis du den Verlauf leerst. YouTube-Videos laufen über den Player zum Einbetten.</p>
       <p>Folgst du innerhalb einer Seite einem Link, erfährt Aurora die neue Adresse nicht. Das Adressfeld und „Zurück“ beziehen sich deshalb auf Seiten, die du hier selbst geöffnet hast. Kamera, Mikrofon und Standort sind für Webseiten im Browser gesperrt. In Safari kann ein Zurück-Knopf innerhalb einer Seite den ganzen Tab zurückblättern. Über „Vorwärts“ kommst du wieder zu Aurora und öffnest dort die letzte Sitzung.</p>
       <h3>Arbeitsstand</h3><p>Im Menü „Fenster“ sicherst du eine Anordnung je Monitor. Nach einem Neustart kannst du die letzte Sitzung öffnen. Dokumente, Konten und laufende Aufnahmen der Web-Apps sicherst du in den Apps selbst.</p>
+      <p>Die „Datensicherung“ schreibt deine Dateien und Einstellungen in eine lesbare Datei. Mit „Verschlüsselung“ schützt du sie durch ein Kennwort oder für bestimmte Schlüssel. Das gilt für neue Sicherungen, bis du das Fenster schließt. Ohne Kennwort oder passenden Schlüssel bekommt niemand den Inhalt zurück, auch du nicht.</p>
       <h3>Kurzbefehle</h3><p>Die Tasten gelten auf dem Schreibtisch. Klicke nach der Arbeit in einer Web-App auf die Titelleiste, damit sie wieder wirken. Auf dem Mac heißt die Alt-Taste Option.</p>
       <div class="key-list">${keys.map(([k, a]) => '<div><kbd>' + k + '</kbd><span>' + a + '</span></div>').join('')}</div>
       <h3>Terminal</h3><p>Gib „help“ im Terminal ein, um die Befehle zu sehen. Sie betreffen die virtuelle Umgebung in Aurora. Die System-Shell deines Gerätes bleibt getrennt.</p>`;

@@ -34,8 +34,9 @@ export async function server() {
   process.once('exit', () => child.kill());
   return { url, stop: () => child.kill() };
 }
-export async function launch(engine, experimental = false) {
-  const args = engine === 'webkit' ? [] : ['--enable-unsafe-swiftshader', '--disable-background-networking'];
+export async function launch(engine, experimental = false, extra = []) {
+  const args =
+    engine === 'webkit' ? [] : ['--enable-unsafe-swiftshader', '--disable-background-networking', ...extra];
   if (experimental) args.push('--enable-experimental-web-platform-features');
   return (engine === 'webkit' ? webkit : chromium).launch({
     headless: true,

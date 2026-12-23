@@ -163,7 +163,7 @@ export function browser(w, os, args) {
     }
     // The own programs need more rights than a web page gets here.
     const app = [...os.apps.values()].find(
-      (a) => ['web', 'page'].includes(a.kind) && [url, url + '/'].includes(a.url),
+      (a) => a.kind === 'web' && [url, url + '/'].includes(a.url),
     );
     field.blur();
     if (app) {

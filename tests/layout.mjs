@@ -1,4 +1,4 @@
-import { both, setup, shot, save } from './utils.mjs';
+import { both, setup, shot, save, settled } from './utils.mjs';
 import assert from 'node:assert/strict';
 const sizes = [
   [1360, 850],
@@ -33,6 +33,24 @@ await both(async (browser, name, url) => {
         isMobile: touch,
       });
       await shot(p, key);
+      const home = await p.locator('body.home').count();
+      if (home) {
+        // The home screen itself: every icon inside its page and reachable, nothing under the Dock.
+        const lost = await p.evaluate(() => {
+          const end = document.querySelector('.home-search').getBoundingClientRect().top;
+          return [...document.querySelectorAll('.page:first-child button, #dock button, .home-search')]
+            .filter((b) => {
+              const r = b.getBoundingClientRect();
+              const hit = document.elementFromPoint(r.x + r.width / 2, r.y + Math.min(r.height, 60) / 2);
+              return !b.contains(hit) || (b.closest('.page') && r.bottom > end + 1);
+            })
+            .map((b) => b.textContent.trim());
+        });
+        assert.deepEqual(lost, [], key);
+        await p.locator('#dock [data-key=library]').click();
+        await settled(p);
+        await shot(p, key + '-programme');
+      }
       const measured = await p.evaluate(() => {
         const at = (n) => n.getBoundingClientRect(),
           box = (n) => {

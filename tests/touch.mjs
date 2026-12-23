@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import { both, setup, win, front, shot, save } from './utils.mjs';
-import { btn, dock, system, waitText, waitValue } from './actions.mjs';
+import { both, engines, front, launch, save, setup, shot, win } from './utils.mjs';
+import { btn, choice, dock, home, system, waitText, waitValue } from './actions.mjs';
 let n = 0;
 await both(async (browser, name, url) => {
   const report = [];
@@ -19,7 +19,12 @@ await both(async (browser, name, url) => {
     });
     p.setDefaultTimeout(5800);
     const lib = win(p, 'library'),
-      key = name + '-' + width;
+      key = name + '-' + width,
+      phone = width <= 720 || height <= 470;
+    if (phone) {
+      assert.equal(await p.locator('.window').count(), 0);
+      await shot(p, key + '-home');
+    }
     for (const id of [
       'calculator',
       'terminal',
@@ -33,6 +38,7 @@ await both(async (browser, name, url) => {
       'editor',
       'browser',
     ]) {
+      if (phone) await home(p, 'library');
       await lib.locator('[data-launch="' + id + '"]').tap();
       const w = await front(p, id);
       const data = await w.evaluate((node) => {
@@ -79,9 +85,13 @@ await both(async (browser, name, url) => {
         await waitText(w.locator('.markdown h1'), 'Text auf dem Telefon');
       }
       if (id === 'files') await waitText(w.locator('.file-list'), 'Willkommen.md');
-      await btn(w, 'close').tap();
+      if (phone) {
+        await btn(w, 'options').tap();
+        await choice(p, 'Schließen');
+      } else await btn(w, 'close').tap();
       await w.waitFor({ state: 'detached' });
-      await front(p, 'library');
+      if (phone) await p.locator('body.home').waitFor();
+      else await front(p, 'library');
       report.push({ id, key, ...data });
       await save(name + '.json', report);
     }
@@ -90,9 +100,15 @@ await both(async (browser, name, url) => {
     await field.fill('Rechner');
     await p.locator('#search-results [role=option]').first().tap();
     await front(p, 'calculator');
-    await btn(win(p, 'calculator'), 'min').tap();
-    await win(p, 'calculator').waitFor({ state: 'hidden' });
-    await dock(p, 'calculator').tap();
+    if (phone) {
+      await p.locator('#homebar').tap();
+      await win(p, 'calculator').waitFor({ state: 'hidden' });
+      await home(p, 'calculator');
+    } else {
+      await btn(win(p, 'calculator'), 'min').tap();
+      await win(p, 'calculator').waitFor({ state: 'hidden' });
+      await dock(p, 'calculator').tap();
+    }
     await front(p, 'calculator');
     await system(p, 'spaces').tap();
     await p.locator('.overview-item').filter({ hasText: 'Programme' }).tap();
@@ -103,4 +119,42 @@ await both(async (browser, name, url) => {
     await c.close();
   }
 });
+// Windows reports a long press only when the finger lifts. That must not close the menu again.
+const chromium = engines.filter((name) => name.startsWith('chrom'));
+if (chromium.length)
+  await both(
+    async (_, name, url) => {
+      const browser = await launch(name, false, ['--blink-settings=showContextMenuOnMouseUp=true']);
+      const { p, c, errors } = await setup(browser, url, {
+        viewport: { width: 1180, height: 820 },
+        hasTouch: true,
+        reducedMotion: 'reduce',
+      });
+      const cdp = await c.newCDPSession(p);
+      await p.evaluate(() =>
+        addEventListener('contextmenu', (e) => (document.body.dataset.real = e.isTrusted), true),
+      );
+      for (const spot of [dock(p, 'files'), p.locator('.window.active .traffic [data-do=max]')]) {
+        const r = await spot.boundingBox();
+        const press = cdp.send('Input.synthesizeTapGesture', {
+          x: r.x + r.width / 2,
+          y: r.y + r.height / 2,
+          duration: 1100,
+          gestureSourceType: 'touch',
+        });
+        await p.waitForTimeout(900);
+        assert(await p.locator('.popup').isVisible());
+        await press;
+        await p.locator('body[data-real=true]').waitFor({ state: 'attached' });
+        await p.waitForTimeout(200);
+        assert(await p.locator('.popup').isVisible(), 'Menü schließt sich beim Loslassen');
+        await p.keyboard.press('Escape');
+        await p.evaluate(() => delete document.body.dataset.real);
+      }
+      assert.deepEqual(errors, []);
+      await browser.close();
+      console.log(name, 'Langes Drücken: Menü bleibt nach dem Loslassen offen');
+    },
+    chromium,
+  );
 assert.equal(n, 0);

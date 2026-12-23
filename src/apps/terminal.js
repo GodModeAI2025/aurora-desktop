@@ -386,7 +386,7 @@ export class Shell {
         return [...os.apps.values()]
           .filter(
             (app) =>
-              !['page', 'repo'].includes(app.kind) &&
+              app.kind !== 'repo' &&
               (!a || (app.name + ' ' + app.id).toLowerCase().includes(a.toLowerCase())),
           )
           .map((app) => app.id.padEnd(27) + app.name)

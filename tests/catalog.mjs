@@ -1,5 +1,6 @@
 // Start the real catalogue tiles. Test content and destination, not the iframe's load event alone.
 import { both, setup, shot, save, local, closing } from './utils.mjs';
+import { choice } from './actions.mjs';
 import { catalog } from '../src/catalog.js';
 import assert from 'node:assert/strict';
 const web = catalog({}),
@@ -35,11 +36,14 @@ await both(async (browser, name, url) => {
     return route.abort('blockedbyclient');
   });
   const lib = p.locator('.library-window');
-  if (pages) await lib.locator('[data-section=page]').click();
+  if (pages) await lib.locator('[data-section=repo]').click();
   const ids = await lib.locator('[data-launch]').evaluateAll((nodes) => nodes.map((b) => b.dataset.launch));
-  const planned = ids.filter((id) => (!web.has(id) || web.get(id).url) && (!filter || filter.includes(id)));
+  const planned = ids.filter(
+    (id) =>
+      (pages ? web.get(id)?.page : !web.has(id) || web.get(id).url) && (!filter || filter.includes(id)),
+  );
   if (!filter)
-    for (const a of web.values()) if (a.kind === (pages ? 'page' : 'web')) assert(ids.includes(a.id), a.name);
+    for (const a of web.values()) if (pages ? a.page : a.kind === 'web') assert(ids.includes(a.id), a.name);
   assert(planned.length);
   for (const id of planned) {
     const button = lib.locator('[data-launch="' + id + '"]');
@@ -50,7 +54,8 @@ await both(async (browser, name, url) => {
     try {
       const later = tab ? c.waitForEvent('page', { timeout: 14000 }) : null;
       await button.scrollIntoViewIfNeeded();
-      await button.click();
+      await button.click({ button: pages ? 'right' : 'left' });
+      if (pages) await choice(p, 'Webseite öffnen');
       if (tab) {
         child = await later;
         await child.waitForLoadState('domcontentloaded', { timeout: 24000 });
@@ -73,7 +78,7 @@ await both(async (browser, name, url) => {
           await win.locator('.loading').waitFor({ state: 'detached', timeout: 24000 });
       }
       const u = new URL(content.url());
-      if (!local && app) assert.equal(u.href, app.url);
+      if (!local && app) assert.equal(u.href, pages ? app.page : app.url);
       if (local && app?.url && !pages) assert.equal(u.origin, new URL(url).origin);
       if (!app?.url && id.startsWith('bos-')) assert.equal(u.protocol, 'about:');
       row.origin = u.protocol === 'file:' ? 'file:' : u.protocol === 'about:' ? 'sandbox' : u.origin;
