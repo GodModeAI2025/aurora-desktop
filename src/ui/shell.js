@@ -1,5 +1,5 @@
 import { $, $$, el, esc, on, delegate, jsonPut, formatDate, choose, match, clamp } from '../core/base.js';
-import { github, docked } from '../catalog.js';
+import { github, docked, phoneDock, phoneApps } from '../catalog.js';
 import { TRASH, HOME, DESK, leaf, isUnder, checkName } from '../core/volume.js';
 import { appIcon, icon, btn, link, folderArt, trashIcon } from './icons.js';
 import { menu, showDialog, popup, hidePopup, popupOpen, showNotice, ask, safe } from './panels.js';
@@ -47,7 +47,7 @@ export function initShell(os) {
     ]);
   const topItem = () => wm.front;
   const showLast = () => wm.restore();
-  function saveState() {
+  const saveState = (os.saveLayout = () => {
     if (!wm.stack(null).length) {
       showNotice('Öffne zuerst ein Programm.');
       return;
@@ -59,7 +59,7 @@ export function initShell(os) {
     }
     os.layout = snapshot;
     showNotice('Fensteranordnung gesichert. App-Inhalte bitte in der jeweiligen App speichern.');
-  }
+  });
   function fullscreen() {
     if (document.fullscreenElement) return document.exitFullscreen();
     if (document.documentElement.requestFullscreen) return document.documentElement.requestFullscreen();
@@ -162,7 +162,6 @@ export function initShell(os) {
     null,
     ...spaceList(),
     null,
-    ['Projektseiten', 'globe', () => os.launch('library', { section: 'page' })],
     ['Repositories', 'git-branch', () => os.launch('library', { section: 'repo' })],
   ]);
   titleMenu('window', () => {
@@ -257,41 +256,99 @@ export function initShell(os) {
     b.title = os.prefs.spaces[wm.space] + ' · Fensterübersicht';
     b.setAttribute('aria-label', b.title);
   };
+  const homebar = $('#homebar');
+  let hold, from, done;
+  on(homebar, 'pointerdown', (e) => {
+    from = e.clientY;
+    done = false;
+    homebar.setPointerCapture(e.pointerId);
+    clearTimeout(hold);
+    hold = setTimeout(() => {
+      done = true;
+      if (!wm.showing) wm.overview();
+    }, 420);
+  });
+  on(homebar, 'pointercancel', () => clearTimeout(hold));
+  on(homebar, 'pointerup', (e) => {
+    clearTimeout(hold);
+    if (done || from - e.clientY < 20) return;
+    done = true;
+    wm.home();
+  });
+  // A swipe ends without a click in some browsers. The keyboard sends one without a press.
+  on(homebar, 'click', (e) => {
+    if (!done || !e.detail) wm.home();
+  });
+  on(homebar, 'contextmenu', (e) => e.preventDefault());
+  let drawn = '';
+  function homePages(items) {
+    const style = getComputedStyle(desk),
+      room = desk.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom) - 44;
+    const cols = clamp(Math.floor(desk.clientWidth / 84), 4, 8),
+      rows = clamp(Math.floor(room / 92), 1, 7);
+    const pages = [];
+    for (let i = 0; i < items.length; i += cols * rows) pages.push(items.slice(i, i + cols * rows));
+    desk.style.setProperty('--cols', cols);
+    desk.style.setProperty('--rows', rows);
+    return `<div class="pages" tabindex="-1">${pages.map((p) => `<div class="page">${p.join('')}</div>`).join('')}</div>
+      <div class="page-dots" aria-hidden="true">${pages.length > 1 ? pages.map((_, i) => `<i${i ? '' : ' class="on"'}></i>`).join('') : ''}</div>
+      <button class="home-search">${icon('search', 13, 2.4)}Suchen</button>`;
+  }
   function deskItems() {
     const shortcuts = [
       ['documents', 'Dokumente', folderArt(), HOME],
       ['projects', 'Projekte', folderArt('briefcase-business'), '/Projekte'],
       ['games', 'Spiele', folderArt('gamepad-2')],
     ];
-    desk.hidden = os.prefs.hideFiles;
-    desk.innerHTML =
-      shortcuts
-        .map(
-          ([id, text, drawing, path]) =>
-            `<button data-short="${id}" ${path ? 'data-path="' + esc(path) + '"' : ''}>${drawing}<span>${text}</span></button>`,
-        )
-        .join('') +
-      os.prefs.quick
+    const { hideFiles, quick, pins } = os.prefs,
+      phone = wm.narrow;
+    const folders = shortcuts.map(
+      ([id, text, drawing, path]) =>
+        `<button data-short="${id}" ${path ? 'data-path="' + esc(path) + '"' : ''}>${drawing}<span>${text}</span></button>`,
+    );
+    const programs = (ids) =>
+      ids
         .map((id) => os.apps.get(id))
         .filter(Boolean)
-        .map((a) => `<button data-key="${esc(a.id)}">${appIcon(a)}<span>${esc(a.name)}</span></button>`)
-        .join('') +
-      os.fs
-        .list(DESK)
-        .map(
-          (f) =>
-            `<button data-path="${esc(f.path)}" title="${esc(leaf(f.path))}">${f.type === 'dir' ? folderArt() : '<span class="desk-file">' + icon('file-text', 40) + '</span>'}<span>${esc(leaf(f.path))}</span></button>`,
-        )
-        .join('');
+        .map((a) => `<button data-key="${esc(a.id)}">${appIcon(a)}<span>${esc(a.name)}</span></button>`);
+    const files = os.fs
+      .list(DESK)
+      .map(
+        (f) =>
+          `<button data-path="${esc(f.path)}" title="${esc(leaf(f.path))}">${f.type === 'dir' ? folderArt() : '<span class="desk-file">' + icon('file-text', 40) + '</span>'}<span>${esc(leaf(f.path))}</span></button>`,
+      );
+    desk.hidden = hideFiles && !phone;
+    // The phone has no room for a long Dock, so its favourites stand on the home screen.
+    const html = phone
+      ? homePages([
+          ...(hideFiles ? [] : folders),
+          ...programs(
+            [...new Set([...phoneApps, ...pins, ...quick])].filter((id) => !phoneDock.includes(id)),
+          ),
+          ...(hideFiles ? [] : files),
+        ])
+      : [...folders, ...programs(quick), ...files].join('');
+    if (html === drawn) return;
+    const left = $('.pages', desk)?.scrollLeft;
+    desk.innerHTML = drawn = html;
+    const pages = $('.pages', desk);
+    if (!pages) return;
+    pages.scrollLeft = left || 0;
+    pages.onscroll = () => {
+      const at = Math.round(pages.scrollLeft / pages.clientWidth);
+      $$('.page-dots i', desk).forEach((dot, i) => dot.classList.toggle('on', i === at));
+    };
   }
-  delegate(desk, 'click', 'button', (b) =>
-    b.dataset.path
-      ? os.openFile(b.dataset.path)
-      : b.dataset.key
-        ? os.launch(b.dataset.key)
-        : os.launch('library', { section: 'play' }),
-  );
-  delegate(desk, 'contextmenu', 'button', (b, e) => {
+  delegate(desk, 'click', 'button', (b) => {
+    const { path, key } = b.dataset;
+    if (b.matches('.home-search')) return spotlight(os);
+    if (path) return os.openFile(path);
+    if (!key) return os.launch('library', { section: 'play' });
+    // A tap on the home screen returns to the app that is already open.
+    const open = wm.narrow && wm.stack(null).find((w) => w.app.id === key);
+    return open ? wm.activate(open, true) : safe(() => os.launch(key));
+  });
+  delegate(desk, 'contextmenu', 'button:not(.home-search)', (b, e) => {
     e.preventDefault();
     e.stopPropagation();
     const point = { x: e.clientX, y: e.clientY };
@@ -319,7 +376,7 @@ export function initShell(os) {
     );
   });
   on(stage, 'contextmenu', (e) => {
-    if (e.target !== stage && e.target !== desk && e.target !== wm.root) return;
+    if (![stage, desk, wm.root].includes(e.target) && !e.target.matches('.pages, .page, .page-dots')) return;
     e.preventDefault();
     menu(
       { x: e.clientX, y: e.clientY },
@@ -334,7 +391,10 @@ export function initShell(os) {
             if (n) await os.fs.create(DESK, n);
           },
         ],
-        ['Fenster anordnen', 'columns-2', () => wm.arrange()],
+        wm.narrow
+          ? ['Offene Apps', 'layout-dashboard', () => wm.overview()]
+          : ['Fenster anordnen', 'columns-2', () => wm.arrange()],
+        !!os.monitors.channel && ['Neuer Monitor', 'monitor-up', () => os.monitors.add()],
         null,
         ...spaceList(),
         null,
@@ -344,7 +404,8 @@ export function initShell(os) {
     );
   });
   const dockButtons = () => $$('[data-key]', dock);
-  os.dockItem = (id) => dockButtons().find((b) => b.dataset.key === id);
+  os.dockItem = (id) =>
+    [...dockButtons(), ...(wm.narrow ? $$('[data-key]', desk) : [])].find((b) => b.dataset.key === id);
   let prev = '',
     mouseX,
     moveFrame;
@@ -357,7 +418,9 @@ export function initShell(os) {
       ...new Set(stack.map((w) => w.app.id).filter((k) => os.apps.has(k) && !known.includes(k))),
     ].reverse();
     const full = os.fs.list(TRASH).length > 0;
-    const visible = [...docked, ...pins, '|', ...utilities, ...other, '|', 'trash'];
+    const visible = wm.narrow
+      ? phoneDock
+      : [...docked, ...pins, '|', ...utilities, ...other, '|', 'trash'];
     const entries = visible
       .map((id) => {
         if (id === '|') return '<span class="dock-sep"></span>';
@@ -370,7 +433,7 @@ export function initShell(os) {
       })
       .join('');
     if (prev !== entries) {
-      const focus = document.activeElement?.dataset.key;
+      const focus = dock.contains(document.activeElement) && document.activeElement.dataset.key;
       const left = dock.scrollLeft;
       dock.innerHTML = entries;
       prev = entries;
@@ -467,6 +530,7 @@ export function initShell(os) {
   on(window, 'resize', () => {
     hideTip();
     paintDock();
+    if (wm.narrow) deskItems();
   });
   on(document, 'fullscreenchange', () => paintDock());
   os.syncShell();
@@ -518,6 +582,51 @@ export function initShell(os) {
     }
   };
   on(window, 'keydown', (e) => os.shortcut(e), null, { capture: true });
+  longPress();
+}
+// Safari on the iPhone keeps a long press to itself, so the menu has to be asked for here.
+function longPress() {
+  let timer, start, held;
+  const stop = () => clearTimeout(timer);
+  on(
+    window,
+    'pointerdown',
+    (e) => {
+      stop();
+      held = false;
+      if (e.pointerType !== 'touch') return;
+      start = e;
+      timer = setTimeout(() => {
+        const { clientX, clientY } = start;
+        held = !e.target.dispatchEvent(
+          new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX, clientY }),
+        );
+      }, 650);
+    },
+    null,
+    { capture: true },
+  );
+  on(window, 'pointermove', (e) => {
+    if (start && Math.hypot(e.clientX - start.clientX, e.clientY - start.clientY) > 8) stop();
+  });
+  for (const type of ['pointerup', 'pointercancel', 'contextmenu'])
+    on(window, type, stop, null, { capture: true });
+  // Browsers that do report the long press do so after the timer. Their report opens the menu afresh
+  // instead of counting as a second press that closes it.
+  on(window, 'contextmenu', (e) => held && e.isTrusted && hidePopup(), null, { capture: true });
+  // Lifting the finger must not also open what lies underneath the menu.
+  on(
+    window,
+    'click',
+    (e) => {
+      if (!held || !e.detail) return;
+      held = false;
+      e.preventDefault();
+      e.stopPropagation();
+    },
+    null,
+    { capture: true },
+  );
 }
 
 function initDrops(os, desk, dock) {
@@ -588,16 +697,23 @@ export function spotlight(os) {
   const wm = os.wm;
   wm.leaveOverview();
   const commands = [
-    ['Fenster anordnen', 'columns-2', () => wm.arrange()],
+    wm.narrow
+      ? ['Offene Apps', 'layout-dashboard', () => wm.overview()]
+      : ['Fenster anordnen', 'columns-2', () => wm.arrange()],
     ['Neues Dokument', 'file-plus', () => os.newText()],
-    ['Schreibtisch zeigen', 'monitor', () => wm.reveal()],
+    wm.narrow
+      ? ['Home-Bildschirm', 'monitor', () => wm.home()]
+      : ['Schreibtisch zeigen', 'monitor', () => wm.reveal()],
     ['Im Web suchen', 'globe', () => os.launch('browser')],
     ['Browser testen', 'badge-check', () => os.launch('help', { section: 'test' })],
     ['WebMCP verwenden', 'waypoints', () => os.launch('help', { section: 'mcp' })],
-    ['Neuer Monitor', 'monitor-up', () => os.monitors.add()],
+    ['Neuer Monitor (neuer Bildschirm im neuen Tab)', 'monitor-up', () => os.monitors.add()],
+    !!wm.last?.windows?.length && ['Letzte Sitzung öffnen', 'history', () => wm.restore()],
+    !!os.layout && ['Gesicherte Anordnung öffnen', 'layout-template', () => wm.restore(os.layout)],
+    ['Anordnung sichern', 'save', () => os.saveLayout()],
     ['Hintergrund ändern', 'image', () => os.launch('settings', { section: 'look' })],
     ...os.prefs.spaces.map((s, i) => [s, 'panels-top-left', () => wm.switchTo(i)]),
-  ];
+  ].filter(Boolean);
   showDialog({
     title: 'Suche',
     body: `<label class="spot-input">${icon('search', 25)}<input type="search" autocapitalize="off" autocomplete="off" aria-label="Suche nach Programmen und Dateien" placeholder="Programme, Dateien, Aktionen …" role="combobox" aria-expanded="true" aria-controls="search-results"></label>
@@ -644,7 +760,7 @@ export function spotlight(os) {
               (a, b) =>
                 Number(b.name.toLowerCase().startsWith(q.toLowerCase())) -
                   Number(a.name.toLowerCase().startsWith(q.toLowerCase())) ||
-                Number(['page', 'repo'].includes(a.kind)) - Number(['page', 'repo'].includes(b.kind)),
+                Number(a.kind === 'repo') - Number(b.kind === 'repo'),
             )
           : [...recent].map((id) => os.apps.get(id)).filter(Boolean);
         rows.push(
@@ -700,15 +816,26 @@ export function spotlight(os) {
   });
 }
 function controlPanel(anchor, os, fullscreen, saveState) {
+  const { narrow } = os.wm;
   const p = popup(
     anchor,
     `<h3>Kontrollzentrum</h3>
     <div class="space-choices">${os.prefs.spaces.map((s, i) => `<button data-index="${i}" aria-pressed="${i === os.wm.space}">${icon('panels-top-left')}<span>${esc(s)}</span></button>`).join('')}</div>
     <div class="control-grid">${[
-      ['overview', 'layout-dashboard', 'Übersicht'],
-      ['arrange', 'columns-2', 'Anordnen'],
-      ['save', 'save', 'Anordnung sichern'],
-      ['show', 'monitor', 'Schreibtisch zeigen'],
+      ...(narrow
+        ? [
+            ['overview', 'layout-dashboard', 'Offene Apps'],
+            ['transfer', 'archive', 'Datensicherung'],
+            ['install', 'package-plus', 'App installieren'],
+            ['help', 'book-open', 'Handbuch'],
+            ['save', 'save', 'Anordnung sichern'],
+          ]
+        : [
+            ['overview', 'layout-dashboard', 'Übersicht'],
+            ['arrange', 'columns-2', 'Anordnen'],
+            ['save', 'save', 'Anordnung sichern'],
+            ['show', 'monitor', 'Schreibtisch zeigen'],
+          ]),
       ['fullscreen', 'maximize', 'Vollbild'],
       ['monitors', 'monitor', 'Monitore'],
       ['settings', 'settings', 'Einstellungen'],
@@ -716,7 +843,7 @@ function controlPanel(anchor, os, fullscreen, saveState) {
     ]
       .map(([k, s, t]) => btn(k, s, t, '', true))
       .join('')}</div>
-    <label class="range">Dock-Größe<input type="range" min="38" max="72" value="${os.prefs.dockScale}"></label>`,
+    ${narrow ? '' : `<label class="range">Dock-Größe<input type="range" min="38" max="72" value="${os.prefs.dockScale}"></label>`}`,
     { label: 'Kontrollzentrum', align: 'right', toggle: true },
   );
   if (!p) return;
@@ -735,11 +862,14 @@ function controlPanel(anchor, os, fullscreen, saveState) {
         monitors: () => monitorPanel(os, anchor),
         save: saveState,
         settings: () => os.launch('settings'),
+        transfer: () => os.launch('transfer'),
+        install: () => os.launch('install'),
+        help: () => os.launch('help', { section: 'guide' }),
         test: () => os.launch('help', { section: 'test' }),
       }[b.dataset.do],
     );
   });
-  $('input', p).oninput = (e) => os.configure({ dockScale: +e.target.value });
+  if (!narrow) $('input', p).oninput = (e) => os.configure({ dockScale: +e.target.value });
 }
 function calendar(anchor, os) {
   const now = new Date(),

@@ -17,7 +17,13 @@ export const parent = (path) => path.slice(0, path.lastIndexOf('/')) || '/';
 export const isUnder = (file, dir) => dir === '/' || file === dir || file.startsWith(dir + '/');
 export const textFile = (f) => f?.type === 'file' && typeof f.data === 'string';
 export const ext = (path) => /\.([\w+-]+)$/.exec(path)?.[1]?.toLowerCase() || '';
-export const size = (f) => (typeof f?.data === 'string' ? new Blob([f.data]).size : f?.data?.size || 0);
+// Records never change in place, so a size once measured stays right.
+const sizes = new WeakMap();
+export function size(f) {
+  if (typeof f?.data !== 'string') return f?.data?.size || 0;
+  if (!sizes.has(f)) sizes.set(f, new Blob([f.data]).size);
+  return sizes.get(f);
+}
 export function checkName(input) {
   const name = String(input ?? '')
     .trim()
@@ -242,11 +248,12 @@ export class Volume extends EventTarget {
     if (!this.db || this.busy) return;
     return this.queue(() => this.syncFromDisk()).catch(() => {});
   }
-  notify(external) {
-    this.dispatchEvent(new CustomEvent('change', { detail: { external } }));
+  // Windows that show something renamed or moved in this tab follow it to its new place.
+  notify(external, moved = null) {
+    this.dispatchEvent(new CustomEvent('change', { detail: { external, moved } }));
     if (!external) this.channel?.postMessage(this.version);
   }
-  change(fn) {
+  change(fn, from = '') {
     return this.queue(async () => {
       for (let attempt = 0; attempt < 6; attempt++) {
         const files = new Map(this.files),
@@ -263,7 +270,7 @@ export class Volume extends EventTarget {
         this.files = files;
         this.apps = apps;
         this.version++;
-        this.notify(false);
+        this.notify(false, from && { from, to: result });
         return result;
       }
       fail('Es gibt gleichzeitige Änderungen. Versuche es erneut.');
@@ -340,10 +347,13 @@ export class Volume extends EventTarget {
     });
   }
   move(path, target, copy = false) {
-    return this.change((map) => {
-      if (isUnder(path, TRASH) || isUnder(target, TRASH)) fail('Nutze die Papierkorb-Aktionen.');
-      return moved(map, path, target, copy);
-    });
+    return this.change(
+      (map) => {
+        if (isUnder(path, TRASH) || isUnder(target, TRASH)) fail('Nutze die Papierkorb-Aktionen.');
+        return moved(map, path, target, copy);
+      },
+      copy ? '' : path,
+    );
   }
   trash(path) {
     return this.change((map) => {

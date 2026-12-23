@@ -36,10 +36,11 @@ export function hidePopup(focus = false) {
   activePopup = null;
   ctrl.abort();
   node.remove();
-  if (anchor instanceof Element) {
-    anchor.removeAttribute('aria-expanded');
-    if (focus && anchor.isConnected) anchor.focus({ preventScroll: true });
-  }
+  // A menu opened at a point may name the element it belongs to.
+  const owner = anchor instanceof Element ? anchor : anchor.owner;
+  if (focus && owner?.isConnected) owner.focus({ preventScroll: true });
+  // Some buttons only show while their menu is open, so they need the focus before that ends.
+  if (anchor instanceof Element) anchor.removeAttribute('aria-expanded');
 }
 function pos(anchor, node, align) {
   const box =

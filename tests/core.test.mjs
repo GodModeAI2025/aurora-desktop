@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
 import { zipSync, strToU8 } from 'fflate';
 import { catalog, findApp, initialPins, site } from '../src/catalog.js';
 import { address, adapt, outside, isLocked, firstSites } from '../src/core/web.js';
@@ -23,7 +24,7 @@ import { inspectBackup, applyBackup } from '../src/core/recovery.js';
 const fresh = () => new Volume().start('Erster Text');
 test('Verzeichnis mit eindeutigen Namen und festen Zielen', () => {
   const apps = catalog({});
-  assert.equal(apps.size, 124);
+  assert.equal(apps.size, 126);
   for (const a of apps.values()) {
     assert.equal(findApp(apps, a.name), a);
     if (a.url) {
@@ -38,6 +39,12 @@ test('Verzeichnis mit eindeutigen Namen und festen Zielen', () => {
   assert.equal(findApp(apps, 'gar nicht vorhanden'), undefined);
   assert(match('Prüfung auf der Straße', 'strasse prufung'));
   assert.equal(plain('abc\n\u202edef'), 'abcdef');
+});
+test('Katalog.md nennt jedes Projekt mit seiner Webseite und verlinkt nur vorhandene Listen', async () => {
+  const text = await fs.readFile(new URL('../docs/Katalog.md', import.meta.url), 'utf8');
+  for (const a of catalog({}).values())
+    for (const address of [a.repo, a.page]) assert(!address || text.includes('](' + address + ')'), a.name);
+  assert.deepEqual([...new Set(text.match(/section=\w+/g))], ['section=repo']);
 });
 test('Nur Webseiten ohne eingebettete Zugangsdaten', () => {
   assert.equal(parseURL('example.org'), 'https://example.org/');

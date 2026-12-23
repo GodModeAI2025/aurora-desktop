@@ -1,7 +1,8 @@
-import { esc, delegate, plural } from '../core/base.js';
+import { $, esc, delegate, plural } from '../core/base.js';
 import { tile, fits, upright } from '../core/geometry.js';
 import { icon } from './icons.js';
 import { popup, hidePopup, safe } from './panels.js';
+import { screens, showScreens } from './screens.js';
 
 // Letters match the defaults of Magnet. Both Shift + Alt and Ctrl + Alt work, see shell.js.
 export const layoutKeys = {
@@ -106,6 +107,7 @@ export async function monitorPanel(os, anchor) {
     anchor,
     `<h3>Monitore</h3>
     <p>Jeder Tab ist ein Monitor mit eigenen Fenstern und eigenem Hintergrund. Dateien, Dock und Einstellungen gelten für alle.</p>
+    ${monitors.peers.size ? `<p>Ziehe ein Fenster auf einen anderen Bildschirm oder tippe es an.</p><div class="screens">${screens(os)}</div>` : ''}
     <div class="monitors"><div class="monitor this">${icon('monitor', 19)}<b>Monitor ${monitors.n}</b><span>Dieser Tab · ${plural(os.wm.items.size, 'Fenster', 'Fenster')}</span></div>${monitors
       .list()
       .map(
@@ -127,7 +129,11 @@ export async function monitorPanel(os, anchor) {
     { label: 'Monitore', align: 'right', toggle: true },
   );
   if (!p) return;
-  delegate(p, 'click', 'button', (b) => {
+  if (monitors.peers.size) {
+    monitors.forgetPictures();
+    showScreens($('.screens', p), os);
+  }
+  delegate(p, 'click', '.button', (b) => {
     hidePopup();
     if (b.dataset.new) return monitors.add(b.dataset.new === 'window');
     safe(() => monitors.fetch(Number(b.dataset.from), b.dataset.window));

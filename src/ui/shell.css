@@ -999,3 +999,388 @@
     max-height: 73dvh;
   }
 }
+/* At phone size the desktop becomes a home screen: one app at a time, no menu bar, no traffic lights. */
+#homebar {
+  display: none;
+}
+.phone {
+  --home-dock: 84px;
+  --footer: max(44px, calc(30px + var(--safe-bottom)));
+}
+/* An open app covers everything, also beside the notch and for keyboard and screen reader. */
+.phone:not(.home, .overview) {
+  background: var(--paper);
+}
+.phone:not(.home, .overview) #background,
+.phone:not(.home) #shortcuts {
+  visibility: hidden;
+}
+.phone:not(.overview) .window {
+  box-shadow: none;
+}
+.phone #system .system-left,
+.phone #system :is([data-do='network'], a) {
+  display: none;
+}
+.phone #system .system-right {
+  flex: 1;
+}
+.phone #system [data-do='clock'] {
+  display: block;
+  order: -1;
+  margin-right: auto;
+  padding-inline: 14px;
+  font-size: 1.13rem;
+  font-weight: 640;
+}
+.phone #system [data-do='clock'] span {
+  display: none;
+}
+.phone #system {
+  background: var(--bar);
+  color: var(--text);
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.phone:is(.home, .overview) #system {
+  background: linear-gradient(#02061b59, transparent);
+  color: white;
+  text-shadow: 0 1px 4px #02061b8c;
+}
+.phone:is(.home, .overview) #system .ic {
+  filter: drop-shadow(0 1px 2px #02061b8c);
+}
+/* These two are bright at the top, in the dark appearance as well. */
+:is([data-wall='dawn'], [data-wall='mint']) .home:where(:not(.overview)) #system {
+  background: none;
+  color: #14161d;
+  text-shadow: none;
+}
+:is([data-wall='dawn'], [data-wall='mint']) .home:where(:not(.overview)) #system .ic {
+  filter: none;
+}
+/* Nobody knows what an own picture shows at the top. */
+:is(.opaque, [data-wall='custom']) .phone:is(.home, .overview) #system {
+  background: var(--bar);
+  color: var(--text);
+  text-shadow: none;
+}
+:is(.opaque, [data-wall='custom']) .phone:is(.home, .overview) #system .ic {
+  filter: none;
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  :root .phone:is(.home, .overview) #system {
+    background: var(--bar);
+    color: var(--text);
+    text-shadow: none;
+  }
+  :root .phone:is(.home, .overview) #system .ic {
+    filter: none;
+  }
+}
+.phone:not(.home) #dockbar,
+.phone.overview #dockbar {
+  display: none;
+}
+.phone:not(.home) #homebar,
+.phone.overview #homebar {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  inset: auto 0 0;
+  z-index: 12;
+  height: var(--footer);
+  padding-bottom: var(--safe-bottom);
+  border-radius: 0;
+  background: var(--paper);
+  touch-action: none;
+}
+.phone.overview #homebar {
+  background: none;
+}
+#homebar i {
+  width: 134px;
+  height: 5px;
+  border-radius: 3px;
+  background: var(--text);
+}
+.phone.overview #homebar i {
+  background: white;
+}
+#homebar:focus-visible {
+  outline-offset: -4px;
+}
+.phone #dockbar {
+  left: calc(10px + env(safe-area-inset-left));
+  right: calc(10px + env(safe-area-inset-right));
+  bottom: calc(10px + var(--safe-bottom));
+  width: auto;
+  max-width: 520px;
+  margin-inline: auto;
+  transform: none;
+  border-radius: 30px;
+}
+.phone #dock {
+  justify-content: space-around;
+  height: var(--home-dock);
+  padding: 0 8px;
+}
+.phone .dock-item {
+  width: 64px;
+  height: 64px;
+}
+.phone .dock-item .appicon,
+.phone #shortcuts .appicon {
+  --s: 60px;
+}
+.phone .dock-item :is(.dock-dot, .count) {
+  display: none;
+}
+.phone #shortcuts {
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  direction: ltr;
+  gap: 0;
+  overflow: hidden;
+  /* The Dock reaches above the stage by its height and its distance to the edge. */
+  padding: 8px 0 calc(var(--home-dock) + 10px + var(--safe-bottom) - var(--footer));
+}
+.phone .pages {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  overflow: auto hidden;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  overscroll-behavior: contain;
+}
+.phone .pages::-webkit-scrollbar {
+  display: none;
+}
+.phone .page {
+  flex: 0 0 100%;
+  display: grid;
+  grid-template: repeat(var(--rows), minmax(0, 1fr)) / repeat(var(--cols), minmax(0, 1fr));
+  max-height: calc(var(--rows) * 108px);
+  padding-inline: 10px;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+}
+.phone #shortcuts .page button {
+  justify-content: flex-start;
+  gap: 5px;
+  min-height: 0;
+  padding: 6px 0 0;
+  font-size: 0.92rem;
+  font-weight: 540;
+}
+.phone #shortcuts .page button > span:last-child {
+  -webkit-line-clamp: 1;
+  overflow-wrap: normal;
+  word-break: break-all;
+}
+.phone #shortcuts .folder-art {
+  font-size: 60px;
+  margin: 6px 0 7px;
+}
+.page-dots {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  height: 7px;
+}
+.page-dots i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #ffffff70;
+}
+.page-dots i.on {
+  background: white;
+}
+.phone #shortcuts .home-search {
+  position: relative;
+  flex-direction: row;
+  justify-content: center;
+  align-self: center;
+  gap: 5px;
+  min-height: 0;
+  height: 29px;
+  margin: 4px 0;
+  padding: 0 14px;
+  border-radius: 15px;
+  font-size: 0.97rem;
+  background: #ffffff38;
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+/* The finger gets 44 pixels, up to the icons above and the Dock below. */
+.home-search::before {
+  content: '';
+  position: absolute;
+  inset: -11px 0 -4px;
+}
+.cards .overview-grid {
+  display: flex;
+  flex-direction: row-reverse;
+  gap: 6px;
+  overflow: auto hidden;
+  padding-inline: calc(50% - var(--card) / 2);
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+#switcher.cards {
+  padding: 6px 0;
+}
+.overview-card {
+  position: relative;
+  flex: 0 0 var(--card);
+  align-self: center;
+  height: var(--tall);
+  display: flex;
+  scroll-snap-align: center;
+}
+.overview-card .overview-item {
+  flex: 1;
+  min-width: 0;
+  align-items: flex-start;
+  justify-content: flex-start;
+  padding: 6px 48px 0 10px;
+}
+.overview-card .tool {
+  position: absolute;
+  top: 0;
+  right: 4px;
+  color: white;
+}
+.cards .overview-grid .empty {
+  margin: auto;
+}
+.phone.overview .window {
+  border-radius: 34px;
+}
+/* The clock and the titles stand right on it. */
+.phone.overview #stage:before {
+  background: #061332b3;
+}
+.phone .popup {
+  border-radius: 22px;
+}
+@media (max-height: 470px) {
+  .phone {
+    --home-dock: 60px;
+  }
+  .phone .dock-item {
+    height: 48px;
+  }
+  .phone .dock-item .appicon,
+  .phone #shortcuts .appicon {
+    --s: 46px;
+  }
+  .phone #shortcuts .folder-art {
+    font-size: 46px;
+  }
+}
+/* Every tab as a small screen, in the monitor panel and at the top edge while a window is dragged. */
+.popup:has(.screens) {
+  width: min(94vw, 780px);
+  max-width: none;
+}
+.screens,
+.screen-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr));
+  gap: 14px;
+  margin: 12px 0;
+}
+.screen-strip {
+  position: fixed;
+  inset: calc(var(--header) + 8px) auto auto 50%;
+  z-index: 20;
+  display: flex;
+  max-width: 94vw;
+  margin: 0;
+  padding: 12px;
+  transform: translateX(-50%);
+  border-radius: 20px;
+  background: var(--glass-solid);
+  box-shadow: var(--shadow);
+  pointer-events: none;
+}
+.screen-strip .screen-box {
+  width: 190px;
+}
+.screen-box {
+  min-width: 0;
+  text-align: center;
+}
+.screen-box > b {
+  display: block;
+  margin-top: 6px;
+  font-size: 0.95rem;
+  font-weight: 570;
+}
+.screen {
+  position: relative;
+  max-height: 240px;
+  margin-inline: auto;
+  border-radius: 9px;
+  outline: 5px solid #191b22;
+  overflow: clip;
+  overflow-clip-margin: 0px;
+}
+.screens:has(.moving) .screen {
+  overflow: visible;
+}
+.screen.over {
+  outline-color: var(--accent);
+}
+.mini {
+  position: absolute;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  place-items: center;
+  overflow: hidden;
+  min-height: 0;
+  border-radius: 5px;
+  background: var(--paper);
+  color: var(--text);
+  box-shadow: 0 1px 7px #0005;
+  cursor: grab;
+  touch-action: none;
+}
+/* The screens stand one above the other here, so a finger on them scrolls. A tap opens the menu. */
+.phone .mini {
+  touch-action: pan-y;
+}
+.mini-bar {
+  width: 100%;
+  padding: 1px 5px;
+  overflow: hidden;
+  font-size: 0.72rem;
+  line-height: 1.5;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  background: var(--bar);
+  border-bottom: 1px solid var(--line2);
+}
+.mini .appicon {
+  --s: 26px;
+}
+.mini.moving {
+  z-index: 200 !important;
+  cursor: grabbing;
+  opacity: 0.9;
+}
+.guest {
+  z-index: 4;
+  pointer-events: none;
+}
+.guest .surface {
+  display: grid;
+  flex: 1;
+  place-items: center;
+}

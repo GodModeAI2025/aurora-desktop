@@ -13,6 +13,7 @@
   --hover: #1728490d;
   --pressed: #0d224d1e;
   --control: #fff;
+  --picked: #fff;
   --control-border: #20294035;
   --input: #fff;
   --bad: #b12934;
@@ -88,6 +89,7 @@
     --hover: #ffffff12;
     --pressed: #ffffff24;
     --control: #393a40;
+    --picked: #696c76;
     --control-border: #ffffff28;
     --input: #191a1e;
     --bad: #ff9292;
@@ -428,7 +430,7 @@ small,
 }
 .segment [aria-pressed='true'],
 .segment .selected {
-  background: var(--control);
+  background: var(--picked);
   color: var(--text);
   box-shadow:
     0 0 0 1px #060f2413,
@@ -562,6 +564,17 @@ small,
 }
 .sheet-body textarea {
   width: 100%;
+}
+.sheet-body fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+.sheet-body fieldset > * + *,
+.sheet-body fieldset + p:not(:empty),
+.sheet-body p + .actions {
+  margin-top: 11px;
 }
 .form-error {
   color: var(--bad);

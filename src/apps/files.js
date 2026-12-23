@@ -12,6 +12,7 @@ import {
   bytes,
   plural,
   download,
+  isTouch,
 } from '../core/base.js';
 import {
   HOME,
@@ -46,6 +47,7 @@ export const folders = [
   [DATA, 'App-Daten', 'package'],
   [TRASH, 'Papierkorb', 'trash-2'],
 ];
+const images = /^image\/(png|jpeg|webp|gif|avif)$/;
 export const kind = (f) => (f.type === 'dir' ? 'Ordner' : (ext(f.path) || 'Datei').toUpperCase());
 export function fileSymbol(f) {
   const suffix = ext(f.path);
@@ -117,6 +119,9 @@ async function extract(os, file) {
   });
   os.launch('files', { path: dir });
 }
+// The entry being dragged. It may land in another Files window. Its path can only be read on the drop.
+let dragged = '';
+const dragType = 'application/x-aurora-path';
 export function fileManager(w, os, args) {
   w.body.classList.add('files');
   w.node.classList.add('with-sidebar');
@@ -125,8 +130,13 @@ export function fileManager(w, os, args) {
     forward = [];
   let dir = HOME,
     order = 'name',
-    reverse = false;
+    reverse = false,
+    chosen = '',
+    shown = '',
+    picture = '',
+    first = '';
   w.tools.innerHTML = `${btn('side', 'panel-left', 'Seitenleiste ein- oder ausblenden')}${btn('back', 'chevron-left', 'Zurück')}${btn('forward', 'chevron-right', 'Vorwärts')}<h1></h1>
+   <div class="segment">${btn('list', 'list', 'Liste')}${btn('columns', 'columns-3', 'Spalten')}</div>
    ${btn('new', 'plus', 'Neu oder importieren')}${btn('view', 'arrow-down-wide-narrow', 'Sortieren')}
    <label class="search">${icon('search', 15)}<input type="search" aria-label="Dateien suchen" placeholder="Suchen"></label>`;
   w.body.innerHTML = `<aside class="sidebar" aria-label="Orte"><nav><h3>Orte</h3>
@@ -151,6 +161,7 @@ export function fileManager(w, os, args) {
       forward.length = 0;
     }
     dir = w.path = path;
+    chosen = '';
     search.value = small.value = '';
     list.scrollTop = 0;
     render();
@@ -275,8 +286,78 @@ export function fileManager(w, os, args) {
       'right',
     );
   }
-  function render() {
-    if (fs.get(dir)?.type !== 'dir') dir = w.path = HOME;
+  // On touch screens the long press belongs to the menu.
+  const drags = (path) =>
+    !isTouch() && !fixed.includes(path) && !isUnder(path, TRASH) ? 'draggable="true"' : '';
+  const sorted = (rows) =>
+    rows.sort((a, b) => {
+      const cmp =
+        order === 'size'
+          ? size(b) - size(a)
+          : order === 'time'
+            ? b.time - a.time
+            : collate(leaf(a.path), leaf(b.path));
+      return a.type !== b.type ? (a.type === 'dir' ? -1 : 1) : reverse ? -cmp : cmp;
+    });
+  // As in the Finder: every folder on the way stands in its own column, the chosen file at the end.
+  function columns(way) {
+    const row = (f) => {
+      const folder = f.type === 'dir',
+        on = f.path === chosen || way.includes(f.path);
+      return `<div class="column-row" data-file="${esc(f.path)}"><button class="entry" data-do="pick" title="${esc(f.path)}" ${drags(f.path)} ${on ? 'aria-current="true"' : ''}>${fileSymbol(f)}<span>${esc(leaf(f.path))}</span>${folder ? icon('chevron-right', 13) : ''}</button>${btn('more', 'ellipsis', 'Aktionen für ' + leaf(f.path))}</div>`;
+    };
+    const f = fs.get(chosen),
+      mime = f && (types[ext(chosen)] || f.mime);
+    if (picture) URL.revokeObjectURL(picture);
+    picture = f && images.test(mime) ? URL.createObjectURL(new Blob([f.data], { type: mime })) : '';
+    return (
+      way
+        .map(
+          (p) =>
+            `<section class="column" data-in="${esc(p)}" aria-label="Spalte ${esc(leaf(p))}">${
+              sorted(fs.list(p)).map(row).join('') || '<p class="muted">Leer</p>'
+            }</section>`,
+        )
+        .join('') +
+      (f
+        ? `<section class="column column-info" data-file="${esc(chosen)}" aria-label="Vorschau">
+        ${picture ? `<img alt="" src="${picture}">` : typeof f.data === 'string' && f.data.trim() ? `<pre aria-hidden="true">${esc(f.data.slice(0, 700))}</pre>` : fileSymbol(f)}
+        <h2>${esc(leaf(chosen))}</h2><p class="muted">${esc(kind(f))} · ${bytes(size(f))}<br>Geändert ${esc(formatDate(f.time))}</p>
+        <div class="inline-actions">${isUnder(chosen, TRASH) ? '' : '<button class="button primary" data-do="entry">Öffnen</button>'}<button class="button" data-do="more">Aktionen</button></div></section>`
+        : '')
+    );
+  }
+  function pick(path, method, again) {
+    if (fs.get(path)?.type === 'dir') {
+      open(path, method);
+      return focusRow(path);
+    }
+    if (path === chosen && again && !isUnder(path, TRASH)) return os.openFile(path);
+    if (parent(path) !== dir) open(parent(path), method);
+    chosen = path;
+    render();
+    focusRow(path);
+  }
+  // Safari does not focus a clicked button, and the arrow keys start from the focused row.
+  const rowOf = (path) => $$('.column-row, .file-row', list).find((r) => r.dataset.file === path);
+  const focusRow = (path) => rowOf(path)?.firstElementChild.focus({ preventScroll: true });
+  // Where the focus goes when the list is drawn again: the row itself, its neighbours, their folder.
+  function around(path) {
+    const rows = [...(rowOf(path)?.parentNode.children || [])].map((r) => r.dataset.file),
+      at = rows.indexOf(path);
+    return [path, ...rows.slice(at + 1), ...rows.slice(0, Math.max(at, 0)).reverse(), parent(path)];
+  }
+  // After a move the new path of everything that is shown follows from the old one.
+  function render(now = (path) => path) {
+    const { activeElement } = document,
+      held = list.contains(activeElement) && activeElement.closest('[data-file]')?.dataset.file,
+      near = held ? around(held).map(now) : [];
+    if (shown) shown = shown.split('|').map(now).join('|');
+    chosen = now(chosen);
+    dir = w.path = now(dir);
+    for (const way of [nav, forward]) way.splice(0, way.length, ...way.map(now));
+    while (fs.get(dir)?.type !== 'dir') dir = w.path = parent(dir);
+    if (!fs.get(chosen) || parent(chosen) !== dir) chosen = '';
     w.rename(leaf(dir));
     $('h1', w.tools).textContent = w.title;
     const trash = isUnder(dir, TRASH);
@@ -286,8 +367,9 @@ export function fileManager(w, os, args) {
     control('forward').disabled = !forward.length;
     for (const b of $$('aside button[data-dir]', w.body))
       b.setAttribute('aria-pressed', String(b.dataset.dir === dir));
-    const bits = dir.split('/').filter(Boolean);
-    bar.innerHTML = ['/', ...bits.map((_, i) => '/' + bits.slice(0, i + 1).join('/'))]
+    const bits = dir.split('/').filter(Boolean),
+      way = ['/', ...bits.map((_, i) => '/' + bits.slice(0, i + 1).join('/'))];
+    bar.innerHTML = way
       .map((p) => `<button data-dir="${esc(p)}">${esc(leaf(p))}</button>`)
       .join(icon('chevron-right', 12));
     bar.scrollLeft = bar.scrollWidth;
@@ -301,15 +383,11 @@ export function fileManager(w, os, args) {
             match(leaf(f.path), q),
         )
       : fs.list(dir);
-    rows.sort((a, b) => {
-      const cmp =
-        order === 'size'
-          ? size(b) - size(a)
-          : order === 'time'
-            ? b.time - a.time
-            : collate(leaf(a.path), leaf(b.path));
-      return a.type !== b.type ? (a.type === 'dir' ? -1 : 1) : reverse ? -cmp : cmp;
-    });
+    sorted(rows);
+    for (const id of ['list', 'columns'])
+      control(id).setAttribute('aria-pressed', String(os.prefs.columns === (id === 'columns')));
+    const finder = os.prefs.columns && !q;
+    $('.file-head', w.body).hidden = finder;
     for (const b of $$('[data-order]', w.body)) {
       const term = { name: 'Name', size: 'Größe', time: 'Geändert' }[b.dataset.order];
       b.innerHTML =
@@ -318,28 +396,46 @@ export function fileManager(w, os, args) {
           ? icon(reverse !== (order === 'name') ? 'chevron-up' : 'chevron-down', 13)
           : '');
     }
-    const last = document.activeElement?.closest?.('[data-file]')?.dataset.file;
+    const left = list.scrollLeft,
+      tops = new Map($$('.column[data-in]', list).map((c) => [now(c.dataset.in), c.scrollTop]));
+    list.classList.toggle('columns', finder);
     list.innerHTML =
+      (finder && columns(way)) ||
       rows
         .map(
           (f) => `<div class="file-row" data-file="${esc(f.path)}">
-      <button class="entry" data-do="entry" title="${esc(f.path)}">${fileSymbol(f)}<span>${esc(leaf(f.path))}${q ? '<small>' + esc(parent(f.path)) + '</small>' : ''}</span></button>
+      <button class="entry" data-do="entry" title="${esc(f.path)}" ${drags(f.path)}>${fileSymbol(f)}<span>${esc(leaf(f.path))}${q ? '<small>' + esc(parent(f.path)) + '</small>' : ''}</span></button>
       <span>${esc(formatDate(f.time))}</span><span>${f.type === 'dir' ? '–' : bytes(size(f))}</span>
       ${btn('more', 'ellipsis', 'Aktionen für ' + leaf(f.path))}</div>`,
         )
         .join('') ||
       `<div class="empty">${icon(q ? 'search' : trash ? 'trash-2' : 'folder-open', 38)}<strong>${q ? 'Keine Treffer' : trash ? 'Der Papierkorb ist leer.' : 'Dieser Ordner ist leer.'}</strong>${!trash && !q ? '<p>Ziehe Dateien hierher oder lege ein Dokument an.</p><button class="button" data-do="create">Neues Dokument</button>' : ''}</div>`;
+    if (finder) {
+      const place = dir + '|' + chosen;
+      for (const c of $$('.column[data-in]', list)) {
+        c.scrollTop = tops.get(c.dataset.in) || 0;
+        const row = shown !== place && $('[aria-current]', c)?.parentNode;
+        if (row && row.offsetTop < c.scrollTop) c.scrollTop = row.offsetTop;
+        if (row && row.offsetTop + row.offsetHeight > c.scrollTop + c.clientHeight)
+          c.scrollTop = row.offsetTop + row.offsetHeight - c.clientHeight;
+      }
+      list.scrollLeft = shown === place ? left : list.scrollWidth;
+      shown = place;
+    } else shown = '';
     $('.lib-status', w.body).textContent =
       plural(rows.length, 'Objekt', 'Objekte') + ' · ' + bytes(rows.reduce((n, f) => n + size(f), 0));
-    if (last)
-      $$('[data-file]', list)
-        .find((r) => r.dataset.file === last)
-        ?.querySelector('button')
-        .focus({ preventScroll: true });
+    if (held)
+      (rowOf(near.find(rowOf))?.firstElementChild || $('button', list) || w.node).focus({
+        preventScroll: true,
+      });
   }
-  const action = (b) =>
+  const action = (b, e) =>
     safe(async () => {
       const k = b.dataset.do;
+      if (e.detail > 1 && b.closest('.columns')) return;
+      if (k === 'list' || k === 'columns') os.configure({ columns: k === 'columns' });
+      // The Enter key opens the chosen file. A double click does so below.
+      if (k === 'pick') pick((first = b.parentNode.dataset.file), 'normal', !e.detail);
       if (k === 'side') w.node.classList.toggle('collapsed');
       if (k === 'back' && nav.length) {
         forward.push(dir);
@@ -404,30 +500,92 @@ export function fileManager(w, os, args) {
   delegate(w.body, 'click', '[data-do]', action);
   delegate(w.body, 'click', '[data-dir]', (b) => open(b.dataset.dir));
   delegate(w.body, 'click', '[data-order]', (b) => sort(b.dataset.order));
+  // The first click may scroll the columns, so the second one can land anywhere in the list.
+  on(list, 'click', (e) => {
+    if (e.detail < 2) first = '';
+  });
+  on(list, 'dblclick', () => {
+    if (first && first === chosen && !isUnder(chosen, TRASH)) safe(() => os.openFile(chosen));
+  });
   delegate(list, 'contextmenu', '[data-file]', (b, e) => {
     e.preventDefault();
-    fileActions(b.dataset.file, { x: e.clientX, y: e.clientY });
+    fileActions(b.dataset.file, { x: e.clientX, y: e.clientY, owner: $('button', b) });
+  });
+  delegate(list, 'keydown', '.column-row', (row, e) => {
+    const column = row.parentNode,
+      { file } = row.dataset;
+    const next = {
+      ArrowDown: () => row.nextElementSibling,
+      ArrowUp: () => row.previousElementSibling,
+      ArrowLeft: () => $('[aria-current]', column.previousElementSibling || el('i'))?.parentNode,
+      ArrowRight: () => $$('.column[data-in]', list).find((c) => c.dataset.in === file)?.firstElementChild,
+    }[e.key];
+    if (!next || e.altKey || e.ctrlKey || e.metaKey) return;
+    e.preventDefault();
+    const target = next()?.dataset.file;
+    if (target) pick(target, 'keys');
   });
   for (const input of [search, small])
     input.oninput = () => {
       search.value = small.value = input.value;
       render();
     };
+  // The folder under the pointer: a row, else the column, else the folder that is open.
+  function target(e) {
+    const row = e.target.closest('.column-row, .file-row');
+    const node = (fs.get(row?.dataset.file)?.type === 'dir' && row) || e.target.closest('[data-in]') || list;
+    return { node, into: node.dataset.file || node.dataset.in || dir };
+  }
+  const accepts = (e, into, path = dragged) =>
+    e.dataTransfer.types.includes(dragType) &&
+    !isUnder(into, TRASH) &&
+    into !== parent(path) &&
+    !isUnder(into, path);
+  let lit = null;
+  function light(node) {
+    if (lit !== node) lit?.classList.remove('drag-over');
+    node?.classList.add('drag-over');
+    lit = node;
+  }
+  delegate(list, 'dragstart', '.entry', (b, e) => {
+    dragged = b.closest('[data-file]').dataset.file;
+    e.dataTransfer.setData(dragType, dragged);
+    e.dataTransfer.effectAllowed = 'move';
+  });
+  on(list, 'dragend', () => {
+    dragged = '';
+    light(null);
+  });
   on(list, 'dragover', (e) => {
-    if (e.dataTransfer.types.includes('Files')) {
-      e.preventDefault();
-      list.classList.add('drag-over');
-    }
+    const outside = e.dataTransfer.types.includes('Files'),
+      { node, into } = target(e);
+    if (!outside && !accepts(e, into)) return light(null);
+    e.preventDefault();
+    light(node);
   });
   on(list, 'dragleave', (e) => {
-    if (!list.contains(e.relatedTarget)) list.classList.remove('drag-over');
+    if (!list.contains(e.relatedTarget)) light(null);
   });
   on(list, 'drop', (e) => {
     e.preventDefault();
-    list.classList.remove('drag-over');
-    safe(() => ingest(os, [...e.dataTransfer.files], dir));
+    const { into } = target(e),
+      path = e.dataTransfer.getData(dragType);
+    light(null);
+    if (e.dataTransfer.files.length) return safe(() => ingest(os, [...e.dataTransfer.files], into));
+    if (accepts(e, into, path)) safe(async () => focusRow(await fs.move(path, join(into, leaf(path)))));
   });
-  on(fs, 'change', render, w.signal);
+  on(
+    fs,
+    'change',
+    ({ detail: { moved } }) => {
+      if (!moved) return render();
+      const { from, to } = moved;
+      render((path) => (isUnder(path, from) ? to + path.slice(from.length) : path));
+    },
+    w.signal,
+  );
+  on(os.events, 'prefs', () => render(), w.signal);
+  w.signal.addEventListener('abort', () => URL.revokeObjectURL(picture));
   w.reopen = (o) => {
     if (o.path) open(o.path);
   };
@@ -447,7 +605,7 @@ export async function viewer(w, os) {
     $('button', w.body).onclick = () => safe(() => extract(os, f));
     return;
   }
-  const tag = /^image\/(png|jpeg|webp|gif|avif)$/.test(mime)
+  const tag = images.test(mime)
     ? 'img'
     : mime === 'application/pdf'
       ? 'object'

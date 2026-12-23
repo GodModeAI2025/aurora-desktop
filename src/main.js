@@ -1,10 +1,11 @@
 import { edition } from 'aurora:assets';
 import { $, el, esc, on, jsonGet, jsonPut, plain, parseURL } from './core/base.js';
-import { catalog, initialPins, docked, findApp } from './catalog.js';
-import { Volume, HOME, leaf } from './core/volume.js';
+import { catalog, initialPins, docked, phoneDock, phoneApps, findApp, repository } from './catalog.js';
+import { cleanSources } from './core/sources.js';
+import { Volume, HOME, leaf, isUnder } from './core/volume.js';
 import { engines, firstSites } from './core/web.js';
 import { Windows } from './core/windows.js';
-import { Monitors, claim } from './core/monitors.js';
+import { Monitors, claim, wallpaper } from './core/monitors.js';
 import { initShell } from './ui/shell.js';
 import { menu, showNotice, copyText } from './ui/panels.js';
 import { library, programDetails } from './apps/library.js';
@@ -35,7 +36,7 @@ const welcome = `# Willkommen bei Aurora
 
 ## Mehrere Monitore
 
-Öffne Aurora in einem weiteren Tab. Er wird zu einem eigenen Monitor mit eigenen Fenstern und eigenem Hintergrund. **Alt + Umschalt + N** schiebt das aktive Fenster hinüber.
+Öffne Aurora in einem weiteren Tab, am schnellsten über die Suche nach **Neuer Monitor**. Er wird zu einem eigenen Monitor mit eigenen Fenstern und eigenem Hintergrund. **Alt + Umschalt + N** schiebt das aktive Fenster hinüber.
 
 ## Dein erster Text
 
@@ -58,6 +59,7 @@ const defaultPrefs = {
   opaque: false,
   large: false,
   hideFiles: false,
+  columns: false,
   dockScale: 54,
   magnify: true,
   showTime: true,
@@ -67,6 +69,7 @@ const defaultPrefs = {
   sites: firstSites,
   engine: 'bing',
   apart: [],
+  sources: [],
 };
 export function preferences(v, apps) {
   const def = structuredClone(defaultPrefs);
@@ -97,6 +100,7 @@ export function preferences(v, apps) {
     });
   // These stand in the Dock anyway. A pin would show no effect there.
   def.pins = def.pins.filter((id) => !docked.includes(id));
+  def.sources = cleanSources(v.sources);
   if (Array.isArray(v.apart)) def.apart = v.apart.filter((h) => typeof h === 'string').slice(0, 200);
   for (const [k, allowed] of [
     ['engine', Object.keys(engines)],
@@ -139,7 +143,8 @@ class Aurora {
     this.picture = picture;
     this.layout = jsonGet(this.monitors.slot('layout'), null);
     this.wm = new Windows(this);
-    fs.addEventListener('change', () => {
+    fs.addEventListener('change', ({ detail: { moved } }) => {
+      if (moved) this.follow(moved);
       if (this.updateApps()) {
         // Read only. Another tab may be about to save the settings that belong to a new app.
         this.prefs = this.warned ? preferences(this.prefs, this.apps) : this.stored();
@@ -150,12 +155,21 @@ class Aurora {
     });
     // Another tab changed the shared settings. Without this, the next click here would undo them.
     on(window, 'storage', (e) => {
-      if (!['aurora.1.prefs', 'aurora.1.web'].includes(e.key)) return;
+      if (!['prefs', 'web', 'desk', 'sources'].some((key) => e.key === 'aurora.1.' + key)) return;
       this.prefs = this.stored();
       this.theme();
       this.events.dispatchEvent(new Event('prefs'));
       this.events.dispatchEvent(new Event('catalog'));
     });
+  }
+  // An open document or folder keeps its window when it is renamed or moved.
+  follow({ from, to }) {
+    for (const w of this.wm.stack(null))
+      if (w.path && isUnder(w.path, from)) {
+        w.path = to + w.path.slice(from.length);
+        w.rename(leaf(w.path));
+      }
+    this.wm.save();
   }
   // Pictures live in the database, one per monitor. Local storage is too small for several.
   async setPicture(blob) {
@@ -191,21 +205,50 @@ class Aurora {
     }
     return changed;
   }
-  // The browser's part has its own key. Tabs still running an older Aurora rewrite the other one
-  // without it.
+  // The browser's part, what refers to mounted repositories and the repositories themselves have their own
+  // keys. Tabs still running an older Aurora rewrite the first one without them.
   stored() {
-    return preferences({ ...jsonGet('prefs', this.prefs), ...jsonGet('web', {}) }, this.apps);
+    const sources = jsonGet('sources', []);
+    this.mountSources(sources);
+    return preferences(
+      { ...jsonGet('prefs', this.prefs), ...jsonGet('web', {}), ...jsonGet('desk', {}), sources },
+      this.apps,
+    );
+  }
+  // Runs before the settings are checked, because a favourite may name one of these projects.
+  mountSources(list) {
+    for (const [id, a] of this.apps) if (a.source) this.apps.delete(id);
+    const linked = new Set([...this.apps.values()].map((a) => a.repo?.toLowerCase()));
+    for (const { url: source, items } of cleanSources(list))
+      for (const { url, name, about, page } of items) {
+        if (linked.has(url.toLowerCase())) continue;
+        const app = repository(url, name, about || 'Projekt auf ' + new URL(url).host + '.');
+        linked.add(url.toLowerCase());
+        this.apps.set(app.id, { ...app, page, source });
+      }
   }
   store(key, value) {
     if (jsonPut(key, value) || this.warned) return;
+    // A long list may not fit although everything else does.
+    if (key === 'sources' && jsonPut('check', 1))
+      return showNotice(
+        'Die Liste der Repositories ist zu groß zum Speichern. Nach dem Neuladen gilt wieder die vorige.',
+        null,
+        '',
+        9000,
+      );
     this.warned = true;
     showNotice('Einstellungen bleiben nur in diesem Tab erhalten.');
   }
   configure(values, fire = true) {
+    if (values.sources) this.mountSources(values.sources);
     this.prefs = preferences({ ...this.prefs, ...values }, this.apps);
-    const { sites, engine, apart } = this.prefs;
-    this.store('prefs', this.prefs);
+    const { sources, ...rest } = this.prefs,
+      { sites, engine, apart, columns, pins, quick, groups } = rest;
+    this.store('prefs', rest);
     this.store('web', { sites, engine, apart });
+    this.store('desk', { columns, pins, quick, groups });
+    if (values.sources) this.store('sources', sources);
     this.theme();
     if (fire) this.events.dispatchEvent(new Event('prefs'));
   }
@@ -228,7 +271,8 @@ class Aurora {
   recent(app) {
     if (['library', 'viewer'].includes(app.id)) return;
     this.prefs.history = [app.id, ...this.prefs.history.filter((id) => id !== app.id)].slice(0, 48);
-    jsonPut('prefs', this.prefs);
+    const { sources, ...rest } = this.prefs;
+    jsonPut('prefs', rest);
     this.events.dispatchEvent(new Event('catalog'));
   }
   launch(input, args = {}) {
@@ -242,7 +286,7 @@ class Aurora {
       window.open(app.local && !args.online ? app.local : app.url, '_blank', 'noopener,noreferrer');
       showNotice(
         app.name +
-          (app.kind === 'repo' ? ' öffnet auf GitHub.' : ' benötigt ein eigenes Browserfenster.') +
+          (app.kind === 'repo' ? ' öffnet auf ' + new URL(app.url).host + '.' : ' benötigt ein eigenes Browserfenster.') +
           ' Falls es fehlt, erlaube den Tab-Start.',
       );
       return;
@@ -280,19 +324,36 @@ class Aurora {
     if (['installed', 'sample'].includes(w.app.kind)) return installedApp(w, this, args);
     return webApp(w, this, args);
   }
+  // The home screen shows favourites and shortcuts alike, the desktop has a Dock for the first.
   isPinned(a) {
-    return this.prefs.pins.includes(a.id);
+    const { pins, quick } = this.prefs;
+    return pins.includes(a.id) || (this.wm.narrow && quick.includes(a.id));
   }
   pin(a) {
-    const pins = this.prefs.pins.slice(),
-      i = pins.indexOf(a.id);
-    if (i === -1 && pins.length >= 24)
-      return showNotice('Im Dock sind bereits 24 Favoriten. Löse zuerst einen davon.');
-    if (i === -1) pins.push(a.id);
-    else pins.splice(i, 1);
-    this.configure({ pins });
+    const { pins, quick } = this.prefs,
+      { narrow } = this.wm,
+      on = !this.isPinned(a),
+      rest = (list) => list.filter((id) => id !== a.id);
+    if (on && pins.length >= 24)
+      return showNotice('Es sind bereits 24 Favoriten vorhanden. Löse zuerst einen davon.');
+    this.configure(
+      on ? { pins: [...pins, a.id] } : { pins: rest(pins), ...(narrow && { quick: rest(quick) }) },
+    );
     this.events.dispatchEvent(new Event('catalog'));
-    showNotice(a.name + (i === -1 ? ' ist jetzt im Dock.' : ' wurde vom Dock gelöst.'));
+    const [now, gone] = narrow
+      ? [' liegt jetzt auf dem Home-Bildschirm.', ' liegt nicht mehr auf dem Home-Bildschirm.']
+      : [' ist jetzt im Dock.', ' wurde vom Dock gelöst.'];
+    showNotice(a.name + (on ? now : gone));
+  }
+  // Some programs have a fixed place and need no choice.
+  pinChoice(a) {
+    const { narrow } = this.wm,
+      pinned = this.isPinned(a);
+    if ((narrow ? [...phoneDock, ...phoneApps] : docked).includes(a.id)) return false;
+    const [add, remove] = narrow
+      ? ['Auf den Home-Bildschirm', 'Vom Home-Bildschirm entfernen']
+      : ['Ins Dock legen', 'Aus dem Dock lösen'];
+    return [pinned ? remove : add, pinned ? 'star-off' : 'star', () => this.pin(a)];
   }
   shortcutIcon(a) {
     const quick = this.prefs.quick.slice(),
@@ -305,7 +366,6 @@ class Aurora {
   kindName(a) {
     if (a.kind === 'repo') return 'Repository';
     if (a.features.includes('tab')) return 'Eigener Tab';
-    if (a.kind === 'page') return 'Projektseite';
     if (a.kind === 'installed') return 'Hinzugefügt';
     if (a.kind === 'sample') return 'BrowserOS';
     if (a.local) return 'Lokale App';
@@ -314,15 +374,14 @@ class Aurora {
   }
   appChoices(a, w) {
     if (!this.apps.has(a.id)) return [];
-    const pinned = this.isPinned(a),
-      quick = this.prefs.quick.includes(a.id);
+    const quick = this.prefs.quick.includes(a.id);
     return [
-      !docked.includes(a.id) && [
-        pinned ? 'Aus dem Dock lösen' : 'Ins Dock legen',
-        pinned ? 'star-off' : 'star',
-        () => this.pin(a),
+      this.pinChoice(a),
+      !this.wm.narrow && [
+        quick ? 'Verknüpfung entfernen' : 'Auf den Schreibtisch',
+        'monitor',
+        () => this.shortcutIcon(a),
       ],
-      [quick ? 'Verknüpfung entfernen' : 'Auf den Schreibtisch', 'monitor', () => this.shortcutIcon(a)],
       !!a.url &&
         !a.features.includes('tab') && [
           'Im eigenen Tab öffnen',
@@ -336,6 +395,11 @@ class Aurora {
           'globe',
           () => this.launch(a.id, { new: true, online: !w?.online }),
         ],
+      !!a.page && [
+        'Webseite öffnen',
+        'globe',
+        () => window.open(a.page, '_blank', 'noopener,noreferrer'),
+      ],
       !!a.url && ['App-Link kopieren', 'link', () => copyText(a.url)],
       ['Informationen', 'info', () => programDetails(this, a)],
     ];
@@ -383,13 +447,6 @@ class Aurora {
     return false;
   }
 }
-async function wallpaper(fs, monitor) {
-  const saved = await fs.meta(monitor > 1 ? 'wallpaper.' + monitor : 'wallpaper').catch(() => null);
-  if (saved?.bytes) return URL.createObjectURL(new Blob([saved.bytes], { type: saved.type }));
-  // Earlier versions kept a single picture in local storage.
-  const old = monitor > 1 ? '' : jsonGet('wallpaper', '');
-  return /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(old) ? old : '';
-}
 async function boot() {
   const [fs, monitor] = await Promise.all([new Volume().start(welcome), claim()]);
   const os = new Aurora(fs, monitor, await wallpaper(fs, monitor));
@@ -397,7 +454,7 @@ async function boot() {
   initShell(os);
   os.ready = true;
   os.monitors.start();
-  if (!os.applyLink()) os.launch('library');
+  if (!os.applyLink() && !os.wm.narrow) os.launch('library');
   if (!fs.db)
     showNotice(
       'Browserspeicher fehlt. Exportiere Dateien vor dem Schließen.',

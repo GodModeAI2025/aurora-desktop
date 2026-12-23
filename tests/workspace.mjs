@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { both, setup, search, settled, front, win, shot, save } from './utils.mjs';
-import { dock, waitText, waitValue } from './actions.mjs';
+import { dock, waitText, waitValue, home } from './actions.mjs';
 
 await both(async (browser, name, url) => {
   const viewport = { width: 1920, height: 1040 };
@@ -32,9 +32,9 @@ await both(async (browser, name, url) => {
   await p.setViewportSize({ width: 390, height: 844 });
   await settled(p);
   await waitValue(field, address);
-  await dock(p, 'editor').click();
+  await home(p, 'editor');
   await waitText((await front(p, 'editor')).locator('.markdown'), 'Schreibtisch');
-  await dock(p, 'qr-studio').click();
+  await home(p, 'qr-studio');
   await p.setViewportSize(viewport);
   await settled(p);
   await waitValue(field, address);

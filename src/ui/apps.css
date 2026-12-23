@@ -148,6 +148,15 @@
 .key-list > div + div {
   border-top: 1px solid var(--line2);
 }
+.desk-only + .pref {
+  border-top: 1px solid var(--line2);
+}
+.phone .desk-only {
+  display: none;
+}
+.phone .desk-only + .pref {
+  border-top: 0;
+}
 .pref .appicon {
   --s: 29px;
 }

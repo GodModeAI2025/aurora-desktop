@@ -1,11 +1,27 @@
-import { $, $$, el, esc, uid, on, delegate, isNarrow, jsonGet, jsonPut, report, clamp } from './base.js';
+import {
+  $,
+  $$,
+  el,
+  esc,
+  uid,
+  on,
+  delegate,
+  isNarrow,
+  jsonGet,
+  jsonPut,
+  report,
+  clamp,
+  plain,
+} from './base.js';
+import { leaf } from './volume.js';
 import { bounds, initial, tile, resize, targetFor, modes, fits, smallest, upright } from './geometry.js';
 import { layouts } from '../ui/layouts.js';
+import { openStrip, screenAt } from '../ui/screens.js';
 import { icon, btn, appIcon } from '../ui/icons.js';
 import { menu, hidePopup, showError, safe, showNotice, confirmAction } from '../ui/panels.js';
 
 const sizes = {
-  library: [942, 574],
+  library: [942, 594],
   files: [876, 540],
   calculator: [348, 475],
   terminal: [750, 454],
@@ -17,6 +33,8 @@ const sizes = {
   transfer: [695, 535],
   MDDIFF: [916, 575],
 };
+// A window opened on the phone gets the size it would have here.
+const usual = { w: 1280, h: 750 };
 const handles = ['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw'];
 const chrome = `<div class="titlebar" data-grab="move">
   <div class="traffic">
@@ -39,6 +57,7 @@ export class Windows {
     this.hint = $('#snap');
     this.last = jsonGet(os.monitors.slot('session'), null);
     this.space = clamp(Number(this.last?.space) || 0, 0, 2);
+    this.look();
     this.ro = new ResizeObserver(() => this.reflow());
     this.ro.observe(this.stage);
     on(window, 'blur', () =>
@@ -48,6 +67,8 @@ export class Windows {
       }),
     );
     on(document, 'fullscreenchange', () => this.reflow());
+    // Before the observer runs. Switching the look there would change the size it is reporting.
+    on(window, 'resize', () => this.reflow());
     on(window, 'pagehide', () => this.save());
     delegate(this.root, 'pointerdown', '.window', (node, e) => {
       const w = this.items.get(node.id);
@@ -126,8 +147,22 @@ export class Windows {
     w.node.classList.toggle('active', this.front === w);
     w.node.classList.toggle('covered', this.narrow && this.front !== w);
   }
+  // At phone size one app fills the screen and the home screen lies underneath.
+  look() {
+    const { classList } = document.body,
+      { narrow } = this,
+      flipped = classList.contains('phone') !== narrow;
+    classList.toggle('phone', narrow);
+    classList.toggle('home', narrow && !this.front);
+    return flipped;
+  }
   reflow() {
+    const flipped = this.look();
     for (const w of this.items.values()) this.render(w);
+    if (flipped) {
+      if (!this.narrow && !this.front) this.next();
+      this.os.refreshFiles?.();
+    }
     if (this.showing) this.overview(true);
   }
   open(app, args = {}) {
@@ -142,10 +177,11 @@ export class Windows {
       if (previous.reopen) safe(() => previous.reopen(args));
       return previous;
     }
-    const [width, height] = sizes[app.id] || [1190, 785];
+    const [width, height] = sizes[app.id] || [1190, 785],
+      view = this.narrow ? usual : this.view;
     const rect = args.rect
-      ? bounds(args.rect, this.view)
-      : initial(this.view, { width, height }, (this.stack().filter((w) => !w.minimized).length % 5) * 30);
+      ? bounds(args.rect, view)
+      : initial(view, { width, height }, (this.stack().filter((w) => !w.minimized).length % 5) * 30);
     const node = el('section', 'window', chrome);
     const ctrl = new AbortController();
     const w = {
@@ -259,7 +295,8 @@ export class Windows {
     if (!w || w.minimized) return;
     this.leaveOverview();
     w.effect?.cancel();
-    w.minimized = true;
+    // The home screen covers nothing. An app left behind stays open and returns with a wider window.
+    w.minimized = !this.narrow;
     if (!noAnimation && !this.os.motionOff() && w.node.animate) {
       const effect = (w.effect = w.node.animate(
         [
@@ -272,7 +309,10 @@ export class Windows {
     }
     if (this.front === w) this.next();
     this.visible(w);
-    if (!noAnimation && w.effect?.playState === 'running' && !this.os.motionOff()) w.node.hidden = false;
+    if (!noAnimation && w.effect?.playState === 'running' && !this.os.motionOff()) {
+      w.node.hidden = false;
+      w.node.classList.remove('covered');
+    }
     this.changed();
   }
   activate(w, focus = false) {
@@ -287,14 +327,14 @@ export class Windows {
       w.node.style.zIndex = w.z = ++this.z;
       for (const win of this.items.values()) this.visible(win);
       if (was !== this.space) showNotice(this.os.prefs.spaces[this.space], null, '', 1400);
-      if (minimized) this.animate(w);
+      if (minimized || this.narrow) this.animate(w);
       this.changed();
     }
     if (focus) w.node.focus({ preventScroll: true });
   }
   next() {
     this.front = null;
-    const w = this.stack().find((w) => !w.minimized);
+    const w = !this.narrow && this.stack().find((w) => !w.minimized);
     if (w) this.activate(w, true);
     else {
       for (const t of this.items.values()) this.visible(t);
@@ -304,14 +344,16 @@ export class Windows {
   }
   cycle() {
     const list = this.stack().filter((w) => !w.minimized);
-    if (list.length > 1) this.activate(list.at(-1), true);
-    else if (this.stack().find((w) => w.minimized))
-      this.activate(
-        this.stack().find((w) => w.minimized),
-        true,
-      );
+    // Nothing is in front on the home screen. The app used last comes back first.
+    const w = this.front ? list.slice(1).at(-1) : list[0];
+    this.activate(w || this.stack().find((w) => w.minimized), true);
+  }
+  home() {
+    this.leaveOverview();
+    this.minimize();
   }
   reveal() {
+    if (this.narrow) return this.front ? this.home() : this.cycle();
     this.leaveOverview();
     if (this.stack().some((w) => !w.minimized)) {
       this.hiddenSet = this.stack()
@@ -418,7 +460,7 @@ export class Windows {
     menu(
       anchor,
       [
-        ['Minimieren', 'minus', () => this.minimize(w), '⌥ M'],
+        [this.narrow ? 'Zum Home-Bildschirm' : 'Minimieren', 'minus', () => this.minimize(w), '⌥ M'],
         ...(!this.narrow
           ? [
               mode('', 'Freies Fenster', 'panels-top-left'),
@@ -456,6 +498,30 @@ export class Windows {
         height: r.h + 'px',
       });
   }
+  // The part of a window that reaches over from the monitor next to this one.
+  showGuest(g) {
+    if (!g) {
+      this.guest?.remove();
+      this.guest = null;
+      return;
+    }
+    if (!this.guest) {
+      const app = this.os.apps.get(g.app) || { id: g.app, icon: 'image', tint: 'aqua' };
+      this.guest = el(
+        'div',
+        'window guest active',
+        `<div class="titlebar"><div class="window-name">${esc(g.title)}</div></div><div class="surface">${appIcon(app)}</div>`,
+      );
+      this.guest.setAttribute('aria-hidden', 'true');
+      this.stage.append(this.guest);
+    }
+    Object.assign(this.guest.style, {
+      left: g.x + 'px',
+      top: g.y + 'px',
+      width: g.w + 'px',
+      height: g.h + 'px',
+    });
+  }
   drag(w, grip, e) {
     if (this.narrow || w.minimized) return;
     const handle = grip.dataset.grab,
@@ -469,7 +535,9 @@ export class Windows {
       px = ox,
       py = oy,
       screen = null,
-      beyond = 0;
+      beyond = 0,
+      strip = null,
+      drop = null;
     const startRect = w.rect,
       startMode = w.mode,
       stage = this.stage.getBoundingClientRect(),
@@ -477,12 +545,24 @@ export class Windows {
     const paint = () => {
       raf = 0;
       if (handle === 'move') {
-        w.rect = bounds({ ...base, x: base.x + px - ox, y: base.y + py - oy }, this.view, w.min);
+        const x = base.x + px - ox,
+          y = base.y + py - oy;
+        w.rect = bounds({ ...base, x, y }, this.view, w.min);
         const outside = px < 0 || py < 0 || px >= innerWidth || py >= innerHeight,
           over = outside ? monitors.under(screen.x, screen.y) : 0;
-        if (over || beyond) monitors.hover(over, screen);
+        Object.assign(screen, {
+          dx: ox - stage.left - base.x,
+          dy: oy - stage.top - base.y,
+          title: w.title,
+          app: w.app.id,
+        });
+        // With a neighbour next to it the window slides out of this screen instead of stopping.
+        const reaching = monitors.reach(screen);
+        w.node.style.transform = reaching ? `translate(${x - w.rect.x}px,${y - w.rect.y}px)` : '';
         beyond = over;
-        const area = beyond ? '' : targetFor(px - stage.left, py - stage.top, this.view);
+        if (!outside && py < stage.top && monitors.peers.size) strip ??= openStrip(this.os);
+        drop = strip && screenAt(strip, this.os, px, py, w.rect);
+        const area = beyond || drop ? '' : targetFor(px - stage.left, py - stage.top, this.view);
         if (area !== target) this.showHint(area && tile(area, this.view));
         target = area;
       } else w.rect = resize(base, handle, px - ox, py - oy, this.view, w.min);
@@ -522,8 +602,9 @@ export class Windows {
       if (raf) cancelAnimationFrame(raf);
       if (started) {
         if (ev.type !== 'pointercancel') paint();
-        const goal = beyond;
-        if (goal) monitors.hover(0);
+        const goal = beyond || (drop && drop.n !== monitors.n && drop.n);
+        monitors.reach();
+        w.node.style.transform = '';
         if (goal || ev.type === 'pointercancel') {
           w.rect = startRect;
           w.mode = startMode;
@@ -533,37 +614,51 @@ export class Windows {
         }
         this.render(w);
         this.changed();
-        if (goal && ev.type !== 'pointercancel') safe(() => monitors.move(w, goal, screen));
+        if (goal && ev.type !== 'pointercancel')
+          safe(() =>
+            beyond ? monitors.move(w, goal, screen) : monitors.move(w, goal, null, false, drop.place),
+          );
       }
+      strip?.remove();
       this.showHint(null);
     };
     for (const evt of ['pointerup', 'pointercancel', 'lostpointercapture']) on(grip, evt, end, s);
+    // Another tab may fetch the window in the middle of the drag.
+    on(w.signal, 'abort', () => end({ type: 'pointercancel', pointerId: e.pointerId }), s);
   }
-  overview(refresh = false) {
+  // At phone size the card at this place stands in the middle, 0 is the app used last.
+  overview(refresh = false, at = refresh ? this.card : 0) {
     if (this.showing && !refresh) {
       this.leaveOverview();
       return;
     }
     hidePopup();
     this.showing = true;
+    this.root.style.transform = '';
     const overlay = $('#switcher'),
       list = this.stack();
     const narrow = this.narrow;
     document.body.classList.add('overview');
     overlay.hidden = false;
-    overlay.className = narrow ? 'compact' : '';
+    overlay.className = narrow ? 'cards' : '';
     overlay.innerHTML = `<section class="spacebar" aria-label="Schreibtische">
       ${this.os.prefs.spaces.map((s, i) => `<button data-index="${i}" aria-pressed="${i === this.space}"><span>${esc(s)}</span><b>${this.stack(i).length}</b></button>`).join('')}
       ${btn('end', 'x', 'Übersicht schließen')}
     </section><div class="overview-grid"></div>`;
     const grid = $('.overview-grid', overlay);
     if (!list.length)
-      grid.innerHTML = `<div class="empty"><strong>Hier ist noch kein Fenster geöffnet.</strong><button class="button" data-do="apps">Programme öffnen</button></div>`;
+      grid.innerHTML = `<div class="empty"><strong>Hier ist noch kein Fenster geöffnet.</strong><button class="button" data-do="apps">Programme öffnen</button>
+        ${this.last?.windows?.length ? '<button class="button" data-do="last">Letzte Sitzung öffnen</button>' : ''}
+        ${this.os.layout ? '<button class="button" data-do="layout">Gesicherte Anordnung öffnen</button>' : ''}</div>`;
     const columns = Math.max(1, Math.ceil(Math.sqrt((list.length * (this.view.w / this.view.h)) / 1.55)));
     const rows = Math.ceil(list.length / columns);
-    const compact = narrow || this.view.h / Math.max(1, rows) < 145 || this.view.w / columns < 180;
+    const compact = !narrow && (this.view.h / Math.max(1, rows) < 145 || this.view.w / columns < 180);
     overlay.classList.toggle('compact', compact);
-    if (!compact) {
+    if (narrow) {
+      const scale = Math.min((grid.clientHeight - 58) / this.view.h, 0.74);
+      grid.style.setProperty('--card', Math.round(this.view.w * scale + 16) + 'px');
+      grid.style.setProperty('--tall', Math.round(this.view.h * scale + 58) + 'px');
+    } else if (!compact) {
       grid.style.gridTemplateColumns = 'repeat(' + columns + ',minmax(0,1fr))';
       grid.style.gridTemplateRows = 'repeat(' + Math.max(1, rows) + ',minmax(0,1fr))';
     }
@@ -574,7 +669,11 @@ export class Windows {
         appIcon(w.app) + '<span>' + esc(w.title) + '</span>' + (w.minimized ? icon('minus', 14) : ''),
       );
       b.dataset.window = w.id;
-      grid.append(b);
+      if (narrow) {
+        const card = el('div', 'overview-card', btn('close', 'x', w.title + ' schließen'));
+        card.prepend(b);
+        grid.append(card);
+      } else grid.append(b);
       w.effect?.cancel();
       w.node.inert = true;
       w.node.hidden = compact;
@@ -582,22 +681,40 @@ export class Windows {
     }
     if (!compact) {
       const origin = this.stage.getBoundingClientRect();
-      Array.from(grid.children).forEach((b, index) => {
+      $$('[data-window]', grid).forEach((b, index) => {
         const w = list[index];
         if (!w) return;
         const rect = b.getBoundingClientRect(),
           r = w.screen;
         const s = Math.min((rect.width - 16) / r.w, (rect.height - 58) / r.h, 1);
         const x = rect.x - origin.x - r.x + (rect.width - r.w * s) / 2;
-        const y = rect.y - origin.y - r.y + (rect.height - 45 - r.h * s) / 2;
+        const y = rect.y - origin.y - r.y + (narrow ? 45 : 0) + (rect.height - 45 - r.h * s) / 2;
         w.node.style.transform = 'translate(' + x + 'px,' + y + 'px) scale(' + s + ')';
       });
     }
+    const cards = $$('.overview-card', grid);
+    this.card = clamp(at, 0, Math.max(0, cards.length - 1));
+    if (cards.length) {
+      const middle = (node) => node.getBoundingClientRect().left + node.clientWidth / 2;
+      // The windows stay where they are in the page. A moved iframe would start again.
+      grid.onscroll = () => {
+        if (!grid.isConnected) return;
+        this.root.style.transform = `translateX(${-grid.scrollLeft}px)`;
+        const far = cards.map((c) => Math.abs(middle(c) - middle(grid)));
+        this.card = far.indexOf(Math.min(...far));
+      };
+      grid.scrollLeft = middle(cards[this.card]) - middle(grid);
+      grid.onscroll();
+    }
     overlay.onclick = (e) => {
       const b = e.target.closest('button');
-      if (!b) {
-        this.leaveOverview();
-        return;
+      if (!b) return narrow ? this.home() : this.leaveOverview();
+      if (b.dataset.do === 'close') {
+        const w = this.items.get(b.previousElementSibling.dataset.window),
+          at = cards.indexOf(b.parentNode);
+        return safe(async () => {
+          if ((await this.close(w)) && this.stack().length) this.overview(false, at);
+        });
       }
       if (b.dataset.window) this.activate(this.items.get(b.dataset.window), true);
       else if (b.dataset.index !== undefined) {
@@ -609,14 +726,15 @@ export class Windows {
         this.changed();
         this.overview();
       } else if (b.dataset.do === 'apps') this.os.launch('library');
+      else if (b.dataset.do === 'last') safe(() => this.restore());
+      else if (b.dataset.do === 'layout') safe(() => this.restore(this.os.layout));
       else this.leaveOverview();
     };
     this.root.inert = true;
     $('#shortcuts').inert = true;
-    if (!refresh)
-      ($('button[data-window]', overlay) || $('button[aria-pressed=true]', overlay)).focus({
-        preventScroll: true,
-      });
+    ($$('button[data-window]', overlay)[this.card] || $('button[aria-pressed=true]', overlay)).focus({
+      preventScroll: true,
+    });
   }
   leaveOverview() {
     if (!this.showing) return;
@@ -626,12 +744,13 @@ export class Windows {
     overlay.hidden = true;
     overlay.replaceChildren();
     this.root.inert = false;
+    this.root.style.transform = '';
     $('#shortcuts').inert = false;
     for (const w of this.items.values()) {
       w.node.style.transform = '';
       this.visible(w);
     }
-    this.front?.node.focus({ preventScroll: true });
+    (this.front?.node || this.stage).focus({ preventScroll: true });
   }
   entry(w) {
     return {
@@ -688,9 +807,14 @@ export class Windows {
       ))
     )
       return;
-    const used = new Set();
+    const used = new Set(),
+      apart = new Set(),
+      lost = new Set();
     for (const entry of session.windows.slice(0, 48)) {
       const app = this.os.apps.get(entry?.app);
+      if (app?.features.includes('tab')) apart.add(app.name);
+      else if (!app || !this.accepts(entry))
+        lost.add(entry?.path ? leaf(plain(entry.path, 300)) : app?.name || 'eine App');
       if (!app || !this.accepts(entry)) continue;
       const existing = this.stack(null).find(
         (w) =>
@@ -724,12 +848,29 @@ export class Windows {
       this.render(w);
     }
     this.switchTo([0, 1, 2].includes(session.space) ? session.space : 0);
+    if (lost.size) showNotice('Nicht mehr vorhanden: ' + [...lost].join(', ') + '.', null, '', 9000);
+    // Up to 1.1.1 these pages opened in a window.
+    if (apart.size)
+      showNotice(
+        [...apart].join(', ') + ' startet jetzt im eigenen Tab, zu finden unter „Programme → GitHub“.',
+        null,
+        '',
+        9000,
+      );
+    if (this.narrow && this.stack().length) this.overview();
   }
   save() {
     // An Aurora shown inside a web page must not replace the session of the real one.
-    if (this.os.ready && window.top === window) jsonPut(this.os.monitors.slot('session'), this.snapshot());
+    if (!this.os.ready || window.top !== window) return;
+    const now = this.snapshot(),
+      own = (list) => list?.some?.((w) => w?.app !== 'library');
+    // The library opens by itself. Until something else was open the last session stays available.
+    this.used ||= own(now.windows);
+    if (!this.used && own(this.last?.windows)) now.windows = this.last.windows;
+    jsonPut(this.os.monitors.slot('session'), now);
   }
   changed() {
+    this.look();
     this.save();
     this.os.syncShell?.();
     this.os.events.dispatchEvent(new Event('windows'));

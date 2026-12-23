@@ -27,7 +27,7 @@ const problems = [
     .map((name) => name + ' gehört nicht in den Katalog'),
   ...own.filter((r) => empty.includes(r.name) && r.size > 2).map((r) => r.name + ' hat inzwischen Inhalt'),
   ...names
-    .filter((r) => r.has_pages && linked.get(r.name)?.kind === 'repo')
+    .filter((r) => r.has_pages && linked.get(r.name)?.kind === 'repo' && !linked.get(r.name).page)
     .map((r) => r.name + ' hat inzwischen eine eigene Webseite'),
 ];
 assert.deepEqual(problems, []);

@@ -124,6 +124,34 @@ await both(async (browser, name, url) => {
   await win(r, 'qr-studio').waitFor({ state: 'detached' });
   console.log(name, 'Web-App fragt vor dem Neustart, Abbrechen lässt alles stehen, Zurückholen klappt');
 
+  // The small screens in the panel take a window across in both directions.
+  await open(p, 'settings');
+  await system(p, 'monitors').click();
+  await settled(p);
+  const small = p.locator('.mini[data-n="1"][aria-label^="Einstellungen"]'),
+    spot = await small.boundingBox();
+  await small.click();
+  const offer = await p.locator('.popup.menu').boundingBox();
+  await waitText(p.locator('.menu-row'), 'Auf Monitor 2 bewegen');
+  assert(Math.abs(offer.x - spot.x) < 2 && Math.abs(offer.y - spot.y - spot.height) < 9, JSON.stringify(offer));
+  await p.keyboard.press('Escape');
+  for (const [from, to, here, there] of [
+    [1, 2, p, q],
+    [2, 1, q, p],
+  ]) {
+    await system(p, 'monitors').click();
+    await settled(p);
+    const a = await p.locator('.mini[data-n="' + from + '"][aria-label^="Einstellungen"]').boundingBox(),
+      z = await p.locator('.screen[data-n="' + to + '"]').boundingBox();
+    await p.mouse.move(a.x + a.width / 2, a.y + 6);
+    await p.mouse.down();
+    await p.mouse.move(z.x + z.width / 2, z.y + z.height / 2, { steps: 6 });
+    await p.mouse.up();
+    await front(there, 'settings');
+    await win(here, 'settings').waitFor({ state: 'detached' });
+  }
+  console.log(name, 'Kleine Bildschirme im Panel, Fenster hinüber und zurück gezogen');
+
   // Dragging: pretend monitor 2 stands to the right of monitor 1. Playwright's WebKit reports screen
   // coordinates that shrink while the mouse moves down, so this part runs in Chromium only.
   await dock(p, 'calculator').click();
@@ -139,13 +167,13 @@ await both(async (browser, name, url) => {
     await p.mouse.move(at.x + at.width / 2, at.y + 6);
     await p.mouse.down();
     await p.mouse.move(1300, 300, { steps: 4 });
-    await p.mouse.move(1360 + 500, 300, { steps: 4 });
-    await q.locator('#snap.above').waitFor();
+    await p.mouse.move(1360 + 500, 200, { steps: 4 });
+    await q.locator('.guest').waitFor();
     await shot(q, name + '-ziehen');
     await p.mouse.up();
     const landed = await (await front(q, 'calculator')).boundingBox();
     assert(
-      Math.abs(landed.x + landed.width / 2 - 500) < 3 && Math.abs(landed.y - 280) < 3,
+      Math.abs(landed.x + landed.width / 2 - 500) < 3 && Math.abs(landed.y - 194) < 3,
       JSON.stringify(landed),
     );
     console.log(name, 'Ziehen über den Rand legt das Fenster an der richtigen Stelle auf Monitor 2 ab');
@@ -153,6 +181,7 @@ await both(async (browser, name, url) => {
   await waitValue(win(q, 'calculator').locator('input'), '6*7');
   await win(p, 'calculator').waitFor({ state: 'detached' });
   assert(!(await q.locator('#snap').isVisible()));
+  assert.equal(await q.locator('.guest').count(), 0);
 
   // Every monitor remembers its own session.
   const sessions = () =>

@@ -1,4 +1,4 @@
-# Programme und Projektseiten
+# Programme und Repositories
 
 Über die Programmsuche oder die Kategorie links im Fenster öffnest du die gewünschte App. Ein Rechtsklick zeigt Details und die Optionen für Dock und Schreibtisch.
 
@@ -86,27 +86,29 @@ Die Links in der ersten Spalte öffnen die App in Aurora. Orca Remote benötigt 
 | [Funkenchor](https://godmodeai2025.github.io/aurora-desktop/#app=funkenchor) | Melodien im Nachtwald merken und nachspielen, allein oder als Staffel. | [Webseite](https://godmodeai2025.github.io/funkenchor/) · [Code](https://github.com/GodModeAI2025/funkenchor) |
 | [Klippenvier](https://godmodeai2025.github.io/aurora-desktop/#app=klippenvier) | Vier Siegel verbinden, gegen den Computer, zu zweit oder im Browserduell. | [Webseite](https://godmodeai2025.github.io/klippenvier/) · [Code](https://github.com/GodModeAI2025/klippenvier) |
 | [Prismenspur](https://godmodeai2025.github.io/aurora-desktop/#app=prismenspur) | Mit Farben und Formen in zehn Versuchen die verborgene Folge finden. | [Webseite](https://godmodeai2025.github.io/prismenspur/) · [Code](https://github.com/GodModeAI2025/prismenspur) |
+| [Luftpfeil](https://godmodeai2025.github.io/aurora-desktop/#app=luftpfeil) | Darts mit der bloßen Hand vor der Webcam werfen, auch mit Maus oder Tastatur. | [Webseite](https://godmodeai2025.github.io/luftpfeil/) · [Code](https://github.com/GodModeAI2025/luftpfeil) |
+| [Knüllwurf](https://godmodeai2025.github.io/aurora-desktop/#app=knuellwurf) | Papierknäuel mit der bloßen Hand vor der Webcam in den Papierkorb werfen. | [Webseite](https://godmodeai2025.github.io/knuellwurf/) · [Code](https://github.com/GodModeAI2025/knuellwurf) |
 
 ## Integrierte Werkzeuge
 
 | Werkzeug | Einsatz |
 | --- | --- |
-| [Programme](https://godmodeai2025.github.io/aurora-desktop/#app=library) | Alle Apps finden, in Fenstern starten und im Dock ablegen. |
-| [Dateien](https://godmodeai2025.github.io/aurora-desktop/#app=files) | Lokale Dokumente ordnen, importieren, sichern und wiederherstellen. |
+| [Programme](https://godmodeai2025.github.io/aurora-desktop/#app=library) | Alle Apps finden, in Fenstern starten, im Dock ablegen und Repositories einhängen. |
+| [Dateien](https://godmodeai2025.github.io/aurora-desktop/#app=files) | Lokale Dokumente in Liste oder Spalten ordnen, importieren, sichern und wiederherstellen. |
 | Schreibraum (Alt + N) | Text und Markdown schreiben, live lesen und frühere Fassungen zurückholen. |
 | [Rechner](https://godmodeai2025.github.io/aurora-desktop/#app=calculator) | Rechnen mit Klammern, Prozenten und einem Verlauf. |
 | [Terminal](https://godmodeai2025.github.io/aurora-desktop/#app=terminal) | Mit Befehlen Dateien verwalten, Programme öffnen und Fenster anordnen. |
 | [Werkbank](https://godmodeai2025.github.io/aurora-desktop/#app=workshop) | Eigene HTML-Projekte bearbeiten, isoliert ausprobieren und als App einrichten. |
 | [Browser](https://godmodeai2025.github.io/aurora-desktop/#app=browser) | Im Web surfen und suchen, mit Tabs, Favoriten und Verlauf. |
 | [App-Verwaltung](https://godmodeai2025.github.io/aurora-desktop/#app=install) | Eigene HTML-Apps und BrowserOS-Pakete lokal installieren. |
-| [Datensicherung](https://godmodeai2025.github.io/aurora-desktop/#app=transfer) | Dateien und Einstellungen sichern oder alte BrowserOS-Daten übernehmen. |
+| [Datensicherung](https://godmodeai2025.github.io/aurora-desktop/#app=transfer) | Dateien und Einstellungen sichern, auf Wunsch verschlüsselt, oder alte BrowserOS-Daten übernehmen. |
 | [Einstellungen](https://godmodeai2025.github.io/aurora-desktop/#app=settings) | Schreibtisch, Hintergrund, Dock, Bedienung und Speicher einrichten. |
 | [Handbuch](https://godmodeai2025.github.io/aurora-desktop/#app=help) | Kurzbefehle, Browser-Test, WebMCP, Datenschutz und Lizenzen. |
 | [MD Diff](https://godmodeai2025.github.io/aurora-desktop/#app=MDDIFF) | Zwei Markdown-Dateien oder Texte im Browser vergleichen. [Code](https://github.com/GodModeAI2025/MDDIFF) |
 
-## Projektseiten
+## Repositories mit eigener Webseite
 
-In Aurora findest du diese Seiten unter [Programme → Projektseiten](https://godmodeai2025.github.io/aurora-desktop/#app=library&section=page). Die Links hier führen direkt zum jeweiligen Projekt.
+In Aurora stehen diese Projekte unter [Programme → GitHub](https://godmodeai2025.github.io/aurora-desktop/#app=library&section=repo), ihr Menü öffnet die Webseite. Die Links hier führen direkt zum jeweiligen Projekt.
 
 - [PredictAnything](https://godmodeai2025.github.io/-PredictAnything-AI-Skill/) · [Repository](https://github.com/GodModeAI2025/-PredictAnything-AI-Skill)
 - [AAI2Lama](https://godmodeai2025.github.io/AAI2Lama/) · [Repository](https://github.com/GodModeAI2025/AAI2Lama)
@@ -154,9 +156,9 @@ In Aurora findest du diese Seiten unter [Programme → Projektseiten](https://go
 - [WorkMCP](https://godmodeai2025.github.io/WorkMCP/) · [Repository](https://github.com/GodModeAI2025/WorkMCP)
 - [Zettelkasten](https://godmodeai2025.github.io/Zettelkasten-2Brain-/) · [Repository](https://github.com/GodModeAI2025/Zettelkasten-2Brain-)
 
-## Repositories
+## Weitere Repositories
 
-Diese Projekte haben keine eigene Webseite. In Aurora stehen sie unter [Programme → Repositories](https://godmodeai2025.github.io/aurora-desktop/#app=library&section=repo) und öffnen auf GitHub.
+Diese Projekte haben keine eigene Webseite. In Aurora stehen sie unter [Programme → GitHub](https://godmodeai2025.github.io/aurora-desktop/#app=library&section=repo) und öffnen auf GitHub. Weitere Konten und Projekte hängst du dort selbst ein.
 
 - [AIMicro](https://github.com/GodModeAI2025/AIMicro) · iPhone als Fernbedienung für Codex-Chats und Claude-Code-Terminals auf dem Mac.
 - [MCPAnything](https://github.com/GodModeAI2025/AnyMCP) · Selbst betriebenes Gateway, das REST, SOAP, GraphQL und SQL als MCP-Werkzeuge anbietet.

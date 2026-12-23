@@ -4,7 +4,7 @@ import { catalog, groups, site } from '../src/catalog.js';
 const apps = [...catalog({}).values()];
 const url = site + 'aurora-desktop/';
 const list = [
-  '# Programme und Projektseiten',
+  '# Programme und Repositories',
   '',
   'Über die Programmsuche oder die Kategorie links im Fenster öffnest du die gewünschte App. Ein Rechtsklick zeigt Details und die Optionen für Dock und Schreibtisch.',
   '',
@@ -40,30 +40,32 @@ for (const a of apps.filter((a) => a.kind === 'builtin')) {
 }
 list.push(
   '',
-  '## Projektseiten',
+  '## Repositories mit eigener Webseite',
   '',
-  'In Aurora findest du diese Seiten unter [Programme → Projektseiten](' +
+  'In Aurora stehen diese Projekte unter [Programme → GitHub](' +
     url +
-    '#app=library&section=page). Die Links hier führen direkt zum jeweiligen Projekt.',
+    '#app=library&section=repo), ihr Menü öffnet die Webseite. Die Links hier führen direkt zum jeweiligen Projekt.',
   '',
 );
-for (const a of apps.filter((a) => a.kind === 'page')) {
-  list.push('- [' + a.name + '](' + a.url + ') · [Repository](' + a.repo + ')');
+const pages = apps.filter((a) => a.page),
+  repos = apps.filter((a) => a.kind === 'repo' && !a.page);
+for (const a of pages) {
+  list.push('- [' + a.name + '](' + a.page + ') · [Repository](' + a.repo + ')');
 }
 list.push(
   '',
-  '## Repositories',
+  '## Weitere Repositories',
   '',
-  'Diese Projekte haben keine eigene Webseite. In Aurora stehen sie unter [Programme → Repositories](' +
+  'Diese Projekte haben keine eigene Webseite. In Aurora stehen sie unter [Programme → GitHub](' +
     url +
-    '#app=library&section=repo) und öffnen auf GitHub.',
+    '#app=library&section=repo) und öffnen auf GitHub. Weitere Konten und Projekte hängst du dort selbst ein.',
   '',
 );
-for (const a of apps.filter((a) => a.kind === 'repo')) {
+for (const a of repos) {
   list.push('- [' + a.name + '](' + a.repo + ') · ' + a.description);
 }
 const count = (k) => apps.filter((a) => a.kind === k).length;
-if (apps.some((a) => a.repo && !list.some((l) => l.includes('](' + a.repo + ')'))))
+if (apps.some((a) => [a.repo, a.page].some((u) => u && !list.some((l) => l.includes('](' + u + ')')))))
   throw Error('Katalog unvollständig');
 await fs.writeFile(new URL('../docs/Katalog.md', import.meta.url), list.join('\n') + '\n');
 console.log(
@@ -71,8 +73,8 @@ console.log(
   'Web-Apps,',
   count('builtin'),
   'Werkzeuge,',
-  count('page'),
-  'Projektseiten,',
-  count('repo'),
-  'Repositories',
+  pages.length,
+  'Repositories mit Webseite,',
+  repos.length,
+  'weitere',
 );

@@ -1,4 +1,4 @@
-import { $, esc, fail, delegate } from '../core/base.js';
+import { $, esc, fail, delegate, plain } from '../core/base.js';
 import { btn } from '../ui/icons.js';
 import { copyText, menu } from '../ui/panels.js';
 
@@ -89,9 +89,9 @@ export function calculator(w, os, args) {
     <input type="text" inputmode="decimal" aria-label="Rechnung" maxlength="256" placeholder="0">${btn('back', 'delete', 'Letztes Zeichen löschen')}</div>
     <div class="num-grid">${keys.map((k, i) => `<button data-key="${k}" aria-label="${esc(names[k] || k)}" class="${i % 4 === 3 ? 'op' : i < 3 ? 'aux' : ''}">${k}</button>`).join('')}</div>`;
   const field = $('input', w.body),
-    out = $('output', w.body),
+    out = $('output', w.body);
+  let done = false,
     history = [];
-  let done = false;
   function run() {
     if (!field.value) return;
     try {
@@ -163,8 +163,15 @@ export function calculator(w, os, args) {
     }
   });
   w.keep = () => field.value;
+  // The history lives in the window. It travels to another monitor and never enters the saved session.
+  w.carry = () => ({ value: field.value, history });
   w.reopen = (o) => {
-    if (typeof o.data === 'string') field.value = o.data.slice(0, 256);
+    const value = o.data?.value ?? o.data;
+    if (typeof value === 'string') field.value = value.slice(0, 256);
+    if (Array.isArray(o.data?.history))
+      history = o.data.history
+        .slice(0, 25)
+        .map((h) => ({ name: plain(h?.name, 600), answer: plain(h?.answer, 256) }));
     if (o.expr) {
       field.value = o.expr;
       run();

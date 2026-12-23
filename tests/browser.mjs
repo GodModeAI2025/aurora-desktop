@@ -120,6 +120,9 @@ await both(async (browser, name, url) =>
     await log(
       'Kopieren und Verschieben in Ordner, Suchen, Ausgeben und Ablegen im Papierkorb, Original erhalten',
     );
+    await run('mkdir -p /Projekte/Kunde/Angebot/Entwurf');
+    const plans = Array.from({ length: 12 }, (_, i) => 'touch /Projekte/Kunde/plan' + (10 + i) + '.md');
+    await run(plans.join('; '));
     await closing(p, term);
     await search(p, 'Sortiert.txt');
     const e = await front(p, 'editor');
@@ -151,5 +154,45 @@ await both(async (browser, name, url) =>
     await front(p, 'help');
     await shot(p, name + '-browsertest');
     await log('Kalender und Browserprüfung aus dem Kontrollzentrum');
+
+    // Below the first level the first click scrolls, so the second one hits another place.
+    const files = await open(p, 'files'),
+      entry = (path) => files.locator('.column-row[data-file="' + path + '"] .entry'),
+      folder = files.locator('h1');
+    await btn(files, 'columns').click();
+    await entry('/Projekte').click();
+    await entry('/Projekte/Kunde').click();
+    await entry('/Projekte/Kunde/plan10.md').dblclick();
+    const plan = await front(p, 'editor');
+    await waitText(plan.locator('.window-name'), 'plan10');
+    await closing(p, plan);
+    await entry('/Projekte/Kunde/Angebot').dblclick();
+    await settled(p);
+    assert.equal(await folder.textContent(), 'Angebot');
+    await entry('/Projekte/Kunde/plan11.md').click();
+    await files.locator('.column-info h2').dblclick();
+    await settled(p);
+    assert.equal(await win(p, 'editor').count(), 0, 'Doppelklick neben die Datei öffnet nichts');
+    await shot(p, name + '-spalten');
+    await log('Spalten: Doppelklick in Unterordnern öffnet die Datei und genau diesen Ordner');
+    // The folder that is open right now has a menu here too.
+    await btn(files.locator('.column-row[data-file="/Projekte/Kunde"]'), 'more').click();
+    await choice(p, 'Umbenennen');
+    await p.locator('dialog[open] input').fill('Kundin');
+    await confirm(p);
+    await entry('/Projekte/Kundin').waitFor();
+    assert.equal(await folder.textContent(), 'Kundin');
+    await entry('/Projekte/Kundin').click();
+    await btn(files.locator('.column-row[data-file="/Projekte/Kundin"]'), 'more').click();
+    await choice(p, 'In den Papierkorb');
+    await entry('/Projekte/Kundin').waitFor({ state: 'detached' });
+    assert.equal(await folder.textContent(), 'Projekte');
+    await entry('/Downloads').evaluate((node) => {
+      const dataTransfer = new DataTransfer();
+      dataTransfer.items.add(new File(['x'], 'abgelegt.txt', { type: 'text/plain' }));
+      node.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer }));
+    });
+    await waitText(p.locator('#notices'), 'nach „Downloads“ importiert');
+    await log('Spalten: offenen Ordner umbenennen und löschen, Datei auf eine Ordnerzeile ablegen');
   }),
 );
