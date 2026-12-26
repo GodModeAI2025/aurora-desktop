@@ -579,6 +579,14 @@ const projects = [
     'Einen Riesenwurm unter den Sand tauchen lassen und durch Felsentore lenken.',
   ],
   [
+    'passregen',
+    'Passregen',
+    'play',
+    'mountain',
+    'orange',
+    'Im Regen über einen Alpenpass fahren, allein oder im direkten Zeitduell.',
+  ],
+  [
     'rotlauf',
     'Rotlauf',
     'play',

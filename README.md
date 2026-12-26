@@ -16,7 +16,7 @@ Brauchst du mehr Platz, öffne Aurora in weiteren Tabs. Jeder Tab ist ein eigene
 
 Auf einem schmalen Bildschirm wechselt Aurora in die iPhone-Ansicht. Der Home-Bildschirm zeigt deine Programme auf Seiten zum Wischen, darunter liegen Suche und Dock. Eine geöffnete App füllt den ganzen Bildschirm. Tippe auf den Strich am unteren Rand, um zurückzukehren, oder halte ihn gedrückt, um alle offenen Apps zu sehen. Ist noch keine offen, holst du dort die letzte Sitzung zurück. Über das Kontrollzentrum änderst du Darstellung, Hintergrund und Bedienhilfen.
 
-Die [17 neuen Spiele](docs/Katalog.md#spiele) laufen allein oder online zu zweit. Im Spiel „Raum erstellen“ wählen, den Link privat teilen und den Tab offen lassen. Die zweite Person öffnet den Link auf ihrem Gerät und wählt „Beitreten“.
+[Passregen](https://godmodeai2025.github.io/aurora-desktop/#app=passregen) und die [17 weiteren Spiele](docs/Katalog.md#spiele) laufen allein oder online zu zweit. Im Spiel „Raum erstellen“ wählen, den Link privat teilen und den Tab offen lassen. Die zweite Person öffnet den Link auf ihrem Gerät und wählt „Beitreten“.
 
 [Briefhafen](https://godmodeai2025.github.io/aurora-desktop/#app=briefhafen) und [Kurvenblick](https://godmodeai2025.github.io/aurora-desktop/#app=kurvenblick) starten mit Beispieldaten zur Auswahl. Nutze für vertrauliche Post und echte Grafana-Zugangsdaten eine eigene, getrennte Webadresse. Die Projekte in Aurora teilen sich eine Domain und damit den Browserspeicher.
 
@@ -24,7 +24,7 @@ Die [17 neuen Spiele](docs/Katalog.md#spiele) laufen allein oder online zu zweit
 
 | Bereich | Möglichkeiten |
 | --- | --- |
-| 74 Web-Apps | Das Programmfenster startet die jeweilige Web-App. Orca Remote öffnet aus technischen Gründen einen eigenen Tab. Weitere 59 Projekte stehen getrennt davon unter **GitHub**, 45 davon haben eine eigene Webseite. |
+| 75 Web-Apps | Das Programmfenster startet die jeweilige Web-App. Orca Remote öffnet aus technischen Gründen einen eigenen Tab. Weitere 59 Projekte stehen getrennt davon unter **GitHub**, 45 davon haben eine eigene Webseite. |
 | 12 integrierte Werkzeuge | Programme, Dateien, Schreibraum, Rechner, Terminal, Werkbank, Browser, App-Verwaltung, Datensicherung, Einstellungen, Handbuch und MD Diff |
 | Fenster und Schreibtische | Drei benennbare Arbeitsbereiche, Fensterübersicht, Minimieren, Wechseln und Wiederherstellen. Hälften, Viertel, Drittel und zwei Drittel per Taste oder Auswahl, die meisten auch durch Ziehen an den Rand. Auf hochkant stehenden Bildschirmen liegen die Teile übereinander. Favoriten und Gruppen für häufig genutzte Programme. |
 | Mehrere Monitore | Jeder Tab ist ein Monitor mit eigenen Fenstern, eigenen Schreibtischen und eigenem Hintergrundbild. Fenster wandern per Menü, Taste oder Ziehen hinüber. |

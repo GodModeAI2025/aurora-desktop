@@ -24,7 +24,7 @@ import { inspectBackup, applyBackup } from '../src/core/recovery.js';
 const fresh = () => new Volume().start('Erster Text');
 test('Verzeichnis mit eindeutigen Namen und festen Zielen', () => {
   const apps = catalog({});
-  assert.equal(apps.size, 145);
+  assert.equal(apps.size, 146);
   for (const a of apps.values()) {
     assert.equal(findApp(apps, a.name), a);
     if (a.url) {
